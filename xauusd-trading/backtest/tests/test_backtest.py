@@ -11,12 +11,12 @@ from strategies import STRATEGIES
 from validation import monte_carlo
 
 PARAMS = {"donchian_breakout": {"ema_filter_fast": 5, "ema_filter_slow": 15, "entry_n": 10, "exit_n": 5},
-          "pullback_in_trend": {"pull": 5, "trend_fast": 10, "trend_slow": 30},
+          "range_breakout": {"frame_n": 10, "ema_n": 20},
           "sma_stack": {"sma_periods": [60, 40, 20, 8, 4], "use_base_filter": True}}
 
 
 # ---------- no look-ahead ----------
-@pytest.mark.parametrize("name", list(STRATEGIES))
+@pytest.mark.parametrize("name", [n for n in STRATEGIES if n != "pullback_in_trend"])  # B ทดสอบข้าม TF ใน test_strategies_bc.py
 def test_signal_ไม่ขึ้นกับอนาคต(name):
     df = synthetic_ohlc()
     full = STRATEGIES[name](df, **PARAMS[name])

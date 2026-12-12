@@ -5,30 +5,34 @@ import pandas as pd
 
 from engine import run_engine
 from metrics import compute_metrics, metrics_from_r, r_equity, max_drawdown_pct
-from strategies import STRATEGIES, EXIT_SIGNALS, RISK_OVERRIDES, atr as calc_atr
+from strategies import STRATEGIES, EXIT_SIGNALS, RISK_OVERRIDES, LEVELS, NEEDS_D1, atr as calc_atr
 
 
-def run_strategy(df, name, params, cfg, start=None, end=None):
-    """คำนวณ signal/ATR บนข้อมูลทั้งหมด (causal จึงไม่รั่ว) แล้วรัน engine เฉพาะช่วง [start:end) (ตำแหน่งแท่ง)"""
+def run_strategy(df, name, params, cfg, start=None, end=None, d1=None):
+    """d1 = DataFrame แท่ง D1 (ใช้กับกลยุทธ์ B เท่านั้น ; None = resample จาก df ที่เป็น H4)
+    คำนวณ signal/ATR บนข้อมูลทั้งหมด (causal จึงไม่รั่ว) แล้วรัน engine เฉพาะช่วง [start:end) (ตำแหน่งแท่ง)"""
+    if name in NEEDS_D1 and d1 is not None:
+        params = {**params, "d1": d1}
     sig = STRATEGIES[name](df, **params)
     atr = calc_atr(df, cfg["risk"]["atr_period"])
     s = slice(start, end)
     xs = EXIT_SIGNALS[name](df, **params) if name in EXIT_SIGNALS else None
     if name in RISK_OVERRIDES:
         cfg = {**cfg, "risk": {**cfg["risk"], **RISK_OVERRIDES[name](**params)}}
-    return run_engine(df.iloc[s], sig.iloc[s], cfg, atr.iloc[s], None if xs is None else xs.iloc[s])
+    lv = LEVELS[name](df, **params).iloc[s] if name in LEVELS else None
+    return run_engine(df.iloc[s], sig.iloc[s], cfg, atr.iloc[s], None if xs is None else xs.iloc[s], lv)
 
 
-def in_out_of_sample(df, name, params, cfg):
+def in_out_of_sample(df, name, params, cfg, d1=None):
     k = int(len(df) * cfg["validation"]["oos_fraction_in_sample"])
     cap = cfg["account"]["initial_capital"]
-    ins, oos = run_strategy(df, name, params, cfg, 0, k), run_strategy(df, name, params, cfg, k, None)
+    ins, oos = run_strategy(df, name, params, cfg, 0, k, d1=d1), run_strategy(df, name, params, cfg, k, None, d1=d1)
     return {"split_time": df.index[k] if k < len(df) else None,
             "in_sample": {**ins, "metrics": compute_metrics(ins["trades"], cap)},
             "out_of_sample": {**oos, "metrics": compute_metrics(oos["trades"], cap)}}
 
 
-def walk_forward(df, name, base_params, cfg):
+def walk_forward(df, name, base_params, cfg, d1=None):
     """เลื่อนหน้าต่าง train/test ; ถ้ามี grid ให้เลือก param ที่ expectancy สูงสุดบน train แล้วทดสอบบน test
     ผลรวม = เทรดจากช่วง test เท่านั้น"""
     wf = cfg["validation"]["walk_forward"]
@@ -50,13 +54,13 @@ def walk_forward(df, name, base_params, cfg):
         best, best_e = None, -np.inf
         for cmb in combos:
             p = {**base_params, **cmb}
-            m = compute_metrics(run_strategy(df, name, p, cfg, start, start + tr)["trades"], cap)
+            m = compute_metrics(run_strategy(df, name, p, cfg, start, start + tr, d1=d1)["trades"], cap)
             if m["trades"] >= min_tr and m["expectancy_r"] > best_e:
                 best, best_e = p, m["expectancy_r"]
         fold = {"train": (df.index[start], df.index[start + tr - 1]),
                 "test": (df.index[start + tr], df.index[start + tr + te - 1]), "params": best}
         if best is not None:
-            res = run_strategy(df, name, best, cfg, start + tr, start + tr + te)
+            res = run_strategy(df, name, best, cfg, start + tr, start + tr + te, d1=d1)
             fold["metrics"] = compute_metrics(res["trades"], cap)
             skipped += res["skipped_min_lot"]
             all_r.extend(res["trades"]["r"].tolist())

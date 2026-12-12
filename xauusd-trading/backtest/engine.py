@@ -19,9 +19,13 @@ TRADE_COLS = ["entry_time", "exit_time", "side", "lots", "entry", "exit", "sl", 
 
 
 def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = None,
-               exit_signal: pd.Series = None) -> dict:
+               exit_signal: pd.Series = None, levels: pd.DataFrame = None) -> dict:
     """exit_signal (ไม่บังคับ): ที่แท่ง i ค่า -1 = ปิด long, +1 = ปิด short ที่ open แท่ง i+1
-    cfg["risk"]["tp_atr_mult"] = None -> ไม่มี TP"""
+    cfg["risk"]["tp_atr_mult"] = None -> ไม่มี TP
+    levels (ไม่บังคับ, กลยุทธ์ B/C): DataFrame คอลัมน์ 'sl' = ราคา SL ที่แท่งสัญญาณ, 'xl' = ระดับ "ตรึง" สำหรับออกเมื่อ
+      close กลับเข้ามา (long: close <= xl, short: close >= xl -> ออกที่ open แท่งถัดไป ; NaN = ไม่ใช้)
+      เมื่อมี levels: ระยะ SL = |ราคาเข้า - sl| (R), TP = cfg["risk"]["tp_r"] x R (None = ไม่มี TP)
+      ถ้า sl อยู่ผิดฝั่งของราคาเข้า (ระยะ <= 0) ข้ามไม้นั้น"""
     acc, cst, rk = cfg["account"], cfg["costs"], cfg["risk"]
     if atr is None:
         atr = calc_atr(df, rk["atr_period"])
@@ -30,6 +34,11 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
     xs = (np.zeros(len(df), int) if exit_signal is None
           else exit_signal.reindex(df.index).fillna(0).to_numpy(int))
     av = atr.reindex(df.index).to_numpy(float)
+    lv_sl = lv_xl = None
+    if levels is not None:
+        lv = levels.reindex(df.index)
+        lv_sl = lv["sl"].to_numpy(float)
+        lv_xl = lv["xl"].to_numpy(float) if "xl" in lv.columns else np.full(len(df), np.nan)
     days = df.index.normalize().to_numpy()
     wd = df.index.dayofweek.to_numpy()
     n = len(df)
@@ -38,15 +47,22 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
     equity = float(acc["initial_capital"])
     trades, skipped = [], 0
     pos, pending, pending_atr = None, 0, np.nan
+    pending_sl = pending_xl = np.nan
 
     for i in range(n):
         if pos is None and pending != 0:
             side, a = pending, pending_atr
             pending = 0
-            if np.isfinite(a) and a > 0:
+            ok = np.isfinite(pending_sl) if lv_sl is not None else (np.isfinite(a) and a > 0)
+            if ok:
                 entry = entry_price(side, o[i], spread, slip)
-                sl_d = rk["sl_atr_mult"] * a
-                tp_d = np.inf if rk.get("tp_atr_mult") is None else rk["tp_atr_mult"] * a
+                if lv_sl is not None:
+                    sl_d = side * (entry - pending_sl)
+                    tp_d = np.inf if rk.get("tp_r") is None else rk["tp_r"] * sl_d
+                else:
+                    sl_d = rk["sl_atr_mult"] * a
+                    tp_d = np.inf if rk.get("tp_atr_mult") is None else rk["tp_atr_mult"] * a
+            if ok and sl_d > 0:
                 lots = position_size(equity, acc["risk_pct"], sl_d, acc["oz_per_lot"],
                                      acc["lot_step"], acc["min_lot"], acc.get("below_min_lot", "skip"))
                 if lots <= 0:
@@ -54,13 +70,13 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
                 else:
                     pos = dict(side=side, lots=lots, entry=entry, i0=i, swap=0.0,
                                sl=entry - side * sl_d, tp=entry + side * tp_d,
-                               risk=lots * sl_d * acc["oz_per_lot"])
+                               risk=lots * sl_d * acc["oz_per_lot"], xl=pending_xl, xf=False)
         pending = 0
 
         if pos is not None:
             side, gap_ok = pos["side"], i > pos["i0"]
             fill = reason = None
-            if gap_ok and xs[i - 1] == -side:  # สัญญาณออกจากแท่งก่อนหน้า -> ออกที่ open
+            if gap_ok and (xs[i - 1] == -side or pos["xf"]):  # สัญญาณออกจากแท่งก่อนหน้า -> ออกที่ open
                 fill, reason = (o[i] - slip, "SIG") if side == 1 else (o[i] + spread + slip, "SIG")
             elif side == 1:
                 if l[i] <= pos["sl"]:
@@ -85,11 +101,16 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
                                pos["sl"], pos["tp"], pos["risk"], pnl, pos["swap"], pnl / pos["risk"],
                                reason, i - pos["i0"] + 1, cost, cost / pos["risk"]])
                 pos = None
-            elif days[i + 1] != days[i]:  # ยังถือข้าม rollover
-                pos["swap"] += swap_charge(side, pos["lots"], int(wd[i]), cst)
+            else:
+                if np.isfinite(pos["xl"]) and (c[i] <= pos["xl"] if side == 1 else c[i] >= pos["xl"]):
+                    pos["xf"] = True  # close กลับเข้ากรอบที่ตรึง -> ออกที่ open แท่งถัดไป
+                if days[i + 1] != days[i]:  # ยังถือข้าม rollover
+                    pos["swap"] += swap_charge(side, pos["lots"], int(wd[i]), cst)
 
         if pos is None:
             pending, pending_atr = sig[i], av[i]
+            if lv_sl is not None:
+                pending_sl, pending_xl = lv_sl[i], lv_xl[i]
         if equity <= 0:
             break
 

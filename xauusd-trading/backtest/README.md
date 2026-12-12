@@ -14,6 +14,18 @@ python run_backtest.py --csv xauusd_d1.csv --strategy donchian_breakout --out ou
 python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแท่ง H1 เป็น H4
 ```
 
+## ข้อมูลที่ต้องเตรียมแยกตามกลยุทธ์
+
+| กลยุทธ์ | ชื่อใน config | ไฟล์ที่ต้องเตรียม |
+|---|---|---|
+| A | `donchian_breakout` | D1 (`--csv d1.csv`) |
+| B | `pullback_in_trend` | **H4** (`--csv h4.csv`) + ไฟล์ D1 (`--csv-d1 d1.csv`) ; ถ้าไม่ให้ `--csv-d1` จะ resample D1 จาก H4 เอง (เส้นแบ่งวันตามเวลาใน H4) |
+| C | `range_breakout` | D1 (`--csv d1.csv`) |
+| D | `sma_stack` | M1 |
+
+รันทีละกลยุทธ์ (`--strategy`) เมื่อใช้ไฟล์ต่างไทม์เฟรม ; B ใช้ D1 เฉพาะแท่งที่ปิดแล้ว ณ เวลาปิดของแท่ง H4 ที่ให้สัญญาณ
+(D1 เปิดเวลา t ถือว่าปิดที่ t+1 วัน) ; walk-forward ของ B ตั้งเป็นแท่ง H4 (2250/750) ส่วน A/C เป็นแท่ง D1 (375/125)
+
 ## ข้อมูล
 
 ดาวน์โหลด CSV เองจาก Dukascopy หรือ export จาก MT5 (ข้อมูลถือเป็นราคา bid) แล้วชี้ด้วย `--csv`

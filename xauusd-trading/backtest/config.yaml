@@ -46,10 +46,24 @@ strategies:
     atr_mult: 2.0                          # SL = ATR(risk.atr_period) x atr_mult
     tp_r: null                             # null = ไม่มี TP คงที่
     allow_short: true
+  # กลยุทธ์ B (docs/04): Pullback ในเทรนด์ ตัวกรอง D1 / เข้า H4 -- --csv ต้องเป็นไฟล์ H4
+  #   (ไฟล์ D1 ให้ผ่าน --csv-d1 ; ไม่ให้ = resample D1 จาก H4 เอง ซึ่งเส้นแบ่งวันตาม index ของ H4)
   pullback_in_trend:
-    pull: 20
-    trend_fast: 50
-    trend_slow: 200
+    d1_ema: 50                 # EMA D1 ตัวกรอง
+    slope_n: 5                 # เทียบ EMA50[i] กับ EMA50[i-5] (แท่ง D1)
+    h4_fast: 20                # EMA20 H4 (โซน: low <= EMA20)
+    h4_slow: 50                # EMA50 H4 (โซน: close >= EMA50)
+    swing_n: 10                # SL = low ต่ำสุด 10 แท่ง H4 (รวมแท่งยืนยัน)
+    atr_period: 14             # ATR H4 สำหรับ buffer ของ SL
+    sl_atr_buffer: 0.5         # SL = swing -/+ 0.5 x ATR(14) H4
+    tp_r: 2.0                  # TP = 2R ; ออกด้วย SL/TP เท่านั้น
+    bar_minutes: 240           # ความยาวแท่ง H4 (ใช้จัดแนวเวลาปิดกับ D1)
+    allow_short: true
+  # กลยุทธ์ C (docs/04): Breakout จากกรอบ 20 แท่ง D1 -- --csv เป็น D1
+  range_breakout:
+    frame_n: 20                # กรอบ = high/low 20 แท่ง D1 ก่อนแท่งสัญญาณ (ตรึงค่า)
+    ema_n: 50
+    tp_r: 1.5                  # SL = กลางกรอบ ; TP = 1.5R ; ออกเมื่อ close กลับเข้ากรอบ
     allow_short: true
   # กลยุทธ์ D: สมมติฐานที่ต้อง backtest (ยังไม่ทดสอบกับ XAUUSD)
   # *** timeframe = M1 (ผู้ใช้กำหนด) ***
@@ -78,7 +92,13 @@ validation:
     # ต้องมีข้อมูลอย่างน้อย train+test = 200000 แท่ง ; ข้อมูล ~500k ได้ราว 2-3 fold
     per_strategy:
       # กลยุทธ์ D1 : train 375 / test 125 (ถ้าแท่งไม่พอ 1 fold -> fallback IS/OOS 70/30 พร้อมคำเตือน)
-      # (B/C จะเพิ่มในขั้นที่ 2)
+      # B ใช้แท่ง H4 จึงตั้ง 6 เท่า (2250/750 แท่ง H4 = ช่วงเวลาเท่า 375/125 วัน) ; C เป็น D1
+      range_breakout:
+        train_bars: 375
+        test_bars: 125
+      pullback_in_trend:
+        train_bars: 2250
+        test_bars: 750
       donchian_breakout:
         train_bars: 375
         test_bars: 125
@@ -88,9 +108,7 @@ validation:
     min_train_trades: 20
     # ตาราง param ให้ปรับบน train (ว่าง = ไม่ optimize ใช้ค่าคงที่ข้างบน)
     grids:
-      # donchian_breakout (A) ไม่ optimize: ใช้ค่าตามเอกสารคงที่ (ลดความเสี่ยง overfit)
-      pullback_in_trend:
-        pull: [10, 20]
+      # A/B/C ไม่ optimize: ใช้ค่าตามเอกสารคงที่ (ลดความเสี่ยง overfit)
   monte_carlo:
     n_sims: 2000
     seed: 42
