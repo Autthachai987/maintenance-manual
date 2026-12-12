@@ -1,0 +1,77 @@
+"""in-sample/out-of-sample, walk-forward, Monte Carlo"""
+import itertools
+import numpy as np
+import pandas as pd
+
+from engine import run_engine
+from metrics import compute_metrics, metrics_from_r, r_equity, max_drawdown_pct
+from strategies import STRATEGIES, atr as calc_atr
+
+
+def run_strategy(df, name, params, cfg, start=None, end=None):
+    """คำนวณ signal/ATR บนข้อมูลทั้งหมด (causal จึงไม่รั่ว) แล้วรัน engine เฉพาะช่วง [start:end) (ตำแหน่งแท่ง)"""
+    sig = STRATEGIES[name](df, **params)
+    atr = calc_atr(df, cfg["risk"]["atr_period"])
+    s = slice(start, end)
+    return run_engine(df.iloc[s], sig.iloc[s], cfg, atr.iloc[s])
+
+
+def in_out_of_sample(df, name, params, cfg):
+    k = int(len(df) * cfg["validation"]["oos_fraction_in_sample"])
+    cap = cfg["account"]["initial_capital"]
+    ins, oos = run_strategy(df, name, params, cfg, 0, k), run_strategy(df, name, params, cfg, k, None)
+    return {"split_time": df.index[k] if k < len(df) else None,
+            "in_sample": {**ins, "metrics": compute_metrics(ins["trades"], cap)},
+            "out_of_sample": {**oos, "metrics": compute_metrics(oos["trades"], cap)}}
+
+
+def walk_forward(df, name, base_params, cfg):
+    """เลื่อนหน้าต่าง train/test ; ถ้ามี grid ให้เลือก param ที่ expectancy สูงสุดบน train แล้วทดสอบบน test
+    ผลรวม = เทรดจากช่วง test เท่านั้น"""
+    wf = cfg["validation"]["walk_forward"]
+    tr, te, min_tr = wf["train_bars"], wf["test_bars"], wf.get("min_train_trades", 20)
+    grid = (wf.get("grids") or {}).get(name) or {}
+    keys = list(grid)
+    combos = [dict(zip(keys, v)) for v in itertools.product(*grid.values())] if keys else [{}]
+    cap = cfg["account"]["initial_capital"]
+    folds, all_r, start = [], [], 0
+    while start + tr + te <= len(df):
+        best, best_e = None, -np.inf
+        for cmb in combos:
+            p = {**base_params, **cmb}
+            m = compute_metrics(run_strategy(df, name, p, cfg, start, start + tr)["trades"], cap)
+            if m["trades"] >= min_tr and m["expectancy_r"] > best_e:
+                best, best_e = p, m["expectancy_r"]
+        fold = {"train": (df.index[start], df.index[start + tr - 1]),
+                "test": (df.index[start + tr], df.index[start + tr + te - 1]), "params": best}
+        if best is not None:
+            res = run_strategy(df, name, best, cfg, start + tr, start + tr + te)
+            fold["metrics"] = compute_metrics(res["trades"], cap)
+            all_r.extend(res["trades"]["r"].tolist())
+        folds.append(fold)
+        start += te
+    pooled = metrics_from_r(all_r, cfg["account"]["risk_pct"], cap)
+    return {"folds": folds, "pooled_r": all_r, "pooled_metrics": pooled}
+
+
+def monte_carlo(r_values, cfg, n_sims=None, seed=None):
+    """สลับลำดับ R ของเทรด (permutation) แล้วดูการกระจายของ max DD / equity ปลาย
+    ไม่เพิ่มข้อมูลใหม่ แค่ทดสอบความไวต่อลำดับ"""
+    mc = cfg["validation"]["monte_carlo"]
+    n_sims = n_sims or mc["n_sims"]
+    rng = np.random.default_rng(mc["seed"] if seed is None else seed)
+    r = np.asarray(r_values, dtype=float)
+    if len(r) == 0:
+        return {"n_trades": 0, "n_sims": 0}
+    risk, cap = cfg["account"]["risk_pct"], cfg["account"]["initial_capital"]
+    dds, finals = np.empty(n_sims), np.empty(n_sims)
+    for k in range(n_sims):
+        eq = r_equity(rng.permutation(r), risk, cap)
+        dds[k], finals[k] = max_drawdown_pct(eq), eq[-1]
+    lim = cfg["criteria"]["max_dd_pct"]
+    return {"n_trades": len(r), "n_sims": n_sims,
+            "dd_median": float(np.median(dds)), "dd_p95": float(np.percentile(dds, 95)),
+            "prob_dd_over_limit": float((dds > lim).mean()),
+            "final_p5": float(np.percentile(finals, 5)), "final_median": float(np.median(finals)),
+            "final_p95": float(np.percentile(finals, 95)),
+            "dd_p95_pass": bool(np.percentile(dds, 95) <= lim)}
