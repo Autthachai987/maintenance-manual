@@ -9,8 +9,12 @@
 cd xauusd-trading/backtest
 pip install -r requirements.txt
 pytest                      # ทดสอบโค้ด (ใช้ข้อมูลสังเคราะห์ ไม่ใช่ข้อมูลจริง)
-python run_backtest.py --csv ไฟล์ของคุณ.csv                       # ทุกกลยุทธ์
-python run_backtest.py --csv xauusd_d1.csv --strategy donchian_breakout --out out/
+# ระบุ --strategy ให้ตรงกับ timeframe ของไฟล์เสมอ (ไฟล์เดียวใช้กับทุกกลยุทธ์ไม่ได้ เพราะแต่ละกลยุทธ์ใช้ไทม์เฟรมต่างกัน)
+python run_backtest.py --csv xauusd_d1.csv --strategy donchian_breakout --out out/     # A: D1
+python run_backtest.py --csv xauusd_d1.csv --strategy range_breakout                   # C: D1
+python run_backtest.py --csv xauusd_h4.csv --csv-d1 xauusd_d1.csv --strategy pullback_in_trend   # B: H4 + D1
+python run_backtest.py --csv xauusd_m1.csv --strategy sma_stack                        # D: M1
+python run_backtest.py --csv xauusd_d1.csv --strategy donchian_breakout --no-validation  # เฉพาะชุดเต็ม (ข้าม IS/OOS, WF, MC)
 python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแท่ง H1 เป็น H4
 ```
 
@@ -58,7 +62,9 @@ python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแ
 - In-sample / out-of-sample, walk-forward, Monte Carlo สลับลำดับเทรด
 - เกณฑ์: เทรด >= 100, max drawdown <= 20%, expectancy > 0 รายงานผ่าน/ไม่ผ่านทีละข้อ
 - **สรุปรวมท้ายรายงาน** "ผ่านครบทุกข้อ" เมื่อครบ 4 ข้อ: ชุดเต็มผ่านเกณฑ์, OOS ผ่าน, walk-forward ผ่าน, จำนวนเทรดรวม >= `min_trades` ;
-  มีข้อไม่ผ่านชัดเจน = "ไม่ผ่าน" ; ส่วนที่ไม่ได้รัน (เช่น `--no-validation`) หรือข้อมูลไม่พอ = "ยังสรุปไม่ได้" (ไม่นับว่าผ่าน)
+  มีข้อไม่ผ่านชัดเจน = "ไม่ผ่าน" ; ส่วนที่ไม่ได้รัน หรือข้อมูลไม่พอ = "ยังสรุปไม่ได้" (ไม่นับว่าผ่าน)
+  `--no-validation` ทำให้สรุปรวมไม่มีทางเป็น "ผ่านครบทุกข้อ" (อย่างมากเป็น "ยังสรุปไม่ได้" ถ้าชุดเต็มไม่ไม่ผ่านชัดเจน)
+  ; `--strategy all` กับไฟล์เดียวจะพิมพ์คำเตือนว่าข้อมูลต้องตรง timeframe ของแต่ละกลยุทธ์
   บรรทัด "สรุปส่วนนี้" ในแต่ละส่วนใช้ตัดสินเฉพาะส่วนนั้น ไม่ใช่ผลสรุปรวม
 - walk-forward: fold ที่ train เทรด < `min_train_trades` ถูกข้าม (รายงานจำนวนและเหตุผล) ; ต้องมี fold ที่ใช้ได้ >= `min_folds`
   มิฉะนั้น WF = ไม่ผ่าน (fold ไม่พอ) ; สัดส่วนไม้ที่ข้ามเพราะ `min_lot` นับรวมช่วง train ด้วย (เกิน 50% = "ยังสรุปไม่ได้ (ข้อมูลไม่พอ)")

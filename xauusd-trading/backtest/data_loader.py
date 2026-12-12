@@ -18,8 +18,13 @@ def _norm(c: str) -> str:
     return re.sub(r"[<>]", "", str(c)).strip().lower()
 
 
+_GMT_SUFFIX = re.compile(r"\s*(?:GMT|UTC)\s*([+-])(\d{2}):?(\d{2})\s*$", re.IGNORECASE)
+
+
 def _to_utc_naive(ts_text: pd.Series, dayfirst: bool) -> pd.DatetimeIndex:
     """แปลงข้อความเวลา -> DatetimeIndex แบบ UTC ไม่มี tz ; ถ้ามี tz/offset ให้แปลงเป็น UTC ก่อนทิ้ง tz"""
+    # "GMT+0200"/"UTC-0500" pandas อ่านแบบ POSIX (เครื่องหมายกลับด้าน) -> แปลงเป็น ISO "+02:00" ก่อน
+    ts_text = ts_text.str.replace(_GMT_SUFFIX, r"\1\2:\3", regex=True)
     try:
         idx = pd.to_datetime(ts_text, dayfirst=dayfirst, format="mixed")
     except ValueError:  # offset ปนกันหลายค่า -> ต้องแปลงเป็น UTC ตอน parse
@@ -106,6 +111,18 @@ def infer_bar_minutes(df: pd.DataFrame) -> float:
     return float(d.mode().min().total_seconds() / 60.0)
 
 
+def _weekend_minutes(a: pd.Timestamp, b: pd.Timestamp) -> float:
+    """นาทีของเสาร์-อาทิตย์ (00:00 เสาร์ - 00:00 จันทร์ UTC) ที่ซ้อนกับช่วง (a, b)"""
+    tot, d = 0.0, a.normalize()
+    while d < b:
+        if d.dayofweek >= 5:
+            lo, hi = max(a, d), min(b, d + pd.Timedelta(days=1))
+            if hi > lo:
+                tot += (hi - lo).total_seconds() / 60.0
+        d += pd.Timedelta(days=1)
+    return tot
+
+
 def gap_report(df: pd.DataFrame, expected_minutes: float = None) -> dict:
     """ตรวจช่องว่างเทียบระยะแท่งที่คาดไว้ (ค่าตั้งต้น = infer_bar_minutes)
     ช่องว่าง = ระยะระหว่างแท่งติดกัน > 1.5 x ระยะที่คาด (ขาดอย่างน้อย 1 แท่ง)
@@ -128,6 +145,10 @@ def gap_report(df: pd.DataFrame, expected_minutes: float = None) -> dict:
     else:
         prev_wd, next_wd = t[:-1].dayofweek.to_numpy(), t[1:].dayofweek.to_numpy()
         weekend = (prev_wd == 4) & np.isin(next_wd, (6, 0)) & (dm <= 4 * 1440)
+        gap = (dm > 1.5 * exp) & ~weekend
+        # หักเสาร์-อาทิตย์ (ทั้งวัน UTC) ที่อยู่ในช่องว่างออกก่อนนับแท่งที่ขาด
+        dm = dm - np.array([_weekend_minutes(a, b) for a, b in zip(t[:-1], t[1:])]) * (dm > 1.5 * exp) \
+            if (dm > 1.5 * exp).any() else dm
         gap = (dm > 1.5 * exp) & ~weekend
         missing = np.rint(dm[gap] / exp).astype(int) - 1
     if not gap.any():

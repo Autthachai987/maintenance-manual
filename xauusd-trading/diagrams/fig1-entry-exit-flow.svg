@@ -24,12 +24,12 @@
 <g text-anchor="middle">
 <text x="300" y="85">เริ่ม: จบแท่ง D1/H4 แล้วเปิดกราฟ</text>
 <text x="300" y="155">① ตรวจเทรนด์ D1</text><text x="300" y="177" font-size="13">(โครงสร้างราคา/EMA — เกณฑ์ต้อง backtest)</text>
-<text x="300" y="252">② มีสัญญาณ H4 ตามเทรนด์?</text><text x="300" y="269" font-size="13">(pullback/breakout ตามกฎใน docs/04</text><text x="300" y="285" font-size="13">ต้อง backtest ก่อนใช้จริง)</text>
+<text x="300" y="252">② มีสัญญาณตามกฎกลยุทธ์ที่เลือก?</text><text x="300" y="269" font-size="13">(ตามกฎใน docs/04 ; กรอบเวลาต่างกัน</text><text x="300" y="285" font-size="13">ต้อง backtest ก่อนใช้จริง)</text>
 <text x="300" y="355">③ ข่าวแรงใกล้ถึง?</text><text x="300" y="377" font-size="13">(เช็กปฏิทินข่าวจริงก่อนเข้า)</text>
 <text x="300" y="455">④ ตั้ง SL</text><text x="300" y="477" font-size="13">SL ตามกฎของกลยุทธ์ที่เลือก (docs/04)</text>
 <text x="300" y="555">⑤ คำนวณ lot (ดู form1)</text><text x="300" y="577" font-size="13">ปัดลงตาม lot step โบรกเกอร์</text>
 <text x="300" y="655">⑥ เข้าออเดอร์ + SL ทันที</text><text x="300" y="677" font-size="13">ตรวจ spread/สภาพคล่องก่อนกด</text>
-<text x="300" y="752">⑦ เลื่อน SL ตามกฎ</text><text x="300" y="769" font-size="13">(เช่น ตามโครงสร้าง/ATR)</text><text x="300" y="785" font-size="13">ห้ามขยับ SL ให้ไกลออกไป</text>
+<text x="300" y="750">⑦ เลื่อน SL เฉพาะที่กฎกลยุทธ์ระบุ</text><text x="300" y="766" font-size="12">(ถ้าเลื่อนเป็นวินัยส่วนตัว บันทึกใน journal)</text><text x="300" y="781" font-size="12">ห้ามขยับ SL ให้ไกลออกไป</text>
 <text x="300" y="855">⑧ ออก: ชน SL / TP / สัญญาณกลับ</text><text x="300" y="877" font-size="13">หรือปิดก่อนข่าวแรง</text>
 <text x="300" y="945">⑨ บันทึก journal แล้วจบ</text>
 <text x="735" y="255">ไม่เข้า</text><text x="735" y="277" font-size="13">รอแท่งถัดไป/บันทึกเหตุผล</text>

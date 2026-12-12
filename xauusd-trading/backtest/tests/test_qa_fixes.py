@@ -330,3 +330,45 @@ def test_monte_carlo_ข้อความดู_DD_เท่านั้น(cfg
     assert "ดู drawdown เท่านั้น" in mc["note"]
     assert mc["final_p5"] == pytest.approx(mc["final_p95"])  # ผลสลับลำดับ equity ปลายเท่าเดิม
     assert "ดู drawdown เท่านั้น" in format_monte_carlo(mc, cfg["criteria"])
+
+
+# ---------- QA รอบสุดท้าย ----------
+@pytest.mark.parametrize("text,expected", [
+    ("01.03.2024 10:00:00.000 GMT+0200", "2024-03-01 08:00"),
+    ("01.07.2024 00:00:00.000 GMT+0300", "2024-06-30 21:00"),
+    ("01.03.2024 10:00:00.000 GMT-0500", "2024-03-01 15:00"),
+    ("02.01.2024 00:00:00.000 GMT+0200", "2024-01-01 22:00"),   # D1 เปิดเที่ยงคืนเวลา +02
+    ("01.03.2024 10:00:00.000 GMT+0000", "2024-03-01 10:00"),
+    ("01.03.2024 10:00:00.000", "2024-03-01 10:00"),            # ไม่มี tz = UTC
+])
+def test_loader_GMT_offset_เครื่องหมายถูกต้อง(tmp_path, text, expected):
+    csv = f"Gmt time,Open,High,Low,Close,Volume\n{text},1,2,1,1,5\n"
+    df = load_csv(_write(tmp_path, csv))
+    assert df.index.tz is None and df.index[0] == pd.Timestamp(expected)
+
+
+def test_loader_รูปแบบเดิมยังผ่าน(tmp_path):
+    df = load_csv(_write(tmp_path, "time,open,high,low,close\n2024-01-02 10:00:00+02:00,1,2,1,1\n"))
+    assert df.index[0] == pd.Timestamp("2024-01-02 08:00")
+    mt5 = "<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\n2024.01.02\t10:00:00\t1\t2\t1\t1\n"
+    assert load_csv(_write(tmp_path, mt5, "m.csv")).index[0] == pd.Timestamp("2024-01-02 10:00")
+    mixed = ("Gmt time,Open,High,Low,Close\n01.03.2024 10:00:00.000 GMT+0200,1,2,1,1\n"
+             "01.03.2024 10:00:00.000 GMT+0000,1,2,1,1\n")
+    assert list(load_csv(_write(tmp_path, mixed, "x.csv")).index) == [pd.Timestamp("2024-03-01 08:00"),
+                                                                       pd.Timestamp("2024-03-01 10:00")]
+
+
+def test_gap_report_หักเสาร์อาทิตย์ออกจากแท่งที่ขาด():
+    # ศุกร์ 20:00-20:59 แล้วข้ามไปอังคาร 00:00 : ขาดจริง = ศุกร์ 21:00-24:00 (180) + จันทร์ (1440) = 1620 แท่ง ไม่รวมเสาร์-อาทิตย์
+    idx = list(pd.date_range("2024-01-05 20:00", periods=60, freq="min"))
+    idx += list(pd.date_range("2024-01-09 00:00", periods=60, freq="min"))
+    g = gap_report(_idx_df(idx))
+    assert g["n_gaps"] == 1 and g["max_gap_bars"] == 1620
+
+
+def test_run_backtest_all_เตือน_timeframe(tmp_path, capsys, monkeypatch):
+    csv = tmp_path / "d1.csv"
+    synthetic_ohlc(n=300).reset_index().rename(columns={"index": "time"}).to_csv(csv, index=False)
+    monkeypatch.setattr(run_backtest, "STRATEGIES", {"donchian_breakout": run_backtest.STRATEGIES["donchian_breakout"]})
+    run_backtest.main(["--csv", str(csv), "--no-validation"])
+    assert "--strategy all ใช้ไฟล์เดียวกับทุกกลยุทธ์" in capsys.readouterr().out
