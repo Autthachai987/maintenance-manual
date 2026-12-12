@@ -73,8 +73,8 @@ def test_swap_เฉพาะถือข้ามคืน(cfg):
     xs = pd.Series([0, 0, 0, 0, -1, 0, 0, 0], index=idx)
     t = run_engine(df, sig, cfg, pd.Series(0.5, index=idx), xs)["trades"]
     assert len(t) == 1 and t.iloc[0]["swap"] == 0.0
-    # ข้ามเที่ยงคืน 1 ครั้ง (อังคาร->พุธ rollover ของวันอังคาร = x1) -> มี swap
-    idx2 = pd.date_range("2024-01-02 23:56", periods=8, freq="min")
+    # ข้าม rollover 22:00 UTC ของวันอังคาร (x1) -> มี swap (ข้ามเที่ยงคืนอย่างเดียวไม่ใช่ rollover แล้ว)
+    idx2 = pd.date_range("2024-01-02 21:56", periods=8, freq="min")
     df2 = pd.DataFrame(rows, index=idx2, columns=df.columns)
     sig2 = pd.Series(sig.to_numpy(), index=idx2)
     xs2 = pd.Series(xs.to_numpy(), index=idx2)

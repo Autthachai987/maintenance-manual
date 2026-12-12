@@ -6,8 +6,10 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from data_loader import TF_MINUTES, bars_to_minutes, infer_bar_minutes, load_csv, resample_ohlc
-from metrics import compute_metrics, format_report
+from data_loader import (TF_MINUTES, bars_to_minutes, format_gap_report, gap_report, infer_bar_minutes,
+                         load_csv, resample_ohlc)
+from metrics import (compute_metrics, format_monte_carlo, format_report, format_walk_forward,
+                     overall_summary)
 from strategies import STRATEGIES
 from strategies.sma_stack import warmup_bars
 from validation import in_out_of_sample, monte_carlo, run_strategy, walk_forward
@@ -24,6 +26,8 @@ def main(argv=None):
     ap.add_argument("--csv-d1", default=None,
                     help="ไฟล์ D1 (ใช้กับกลยุทธ์ B ที่ --csv เป็น H4) ; ไม่ให้ = resample D1 จาก H4 เอง")
     ap.add_argument("--resample", default=None, help="รวมแท่ง เช่น 4h หรือ D (ถ้าไฟล์เป็น TF เล็กกว่า)")
+    ap.add_argument("--no-validation", action="store_true",
+                    help="รันเฉพาะชุดเต็ม ไม่รัน IS/OOS, walk-forward, Monte Carlo (สรุปรวมจะเป็น 'ยังสรุปไม่ได้')")
     ap.add_argument("--out", default=None, help="โฟลเดอร์บันทึก trades CSV")
     a = ap.parse_args(argv)
 
@@ -34,10 +38,17 @@ def main(argv=None):
         df = resample_ohlc(df, a.resample)
     d1 = load_csv(a.csv_d1) if a.csv_d1 else None
     print(f"ข้อมูล: {len(df)} แท่ง {df.index[0]} -> {df.index[-1]}")
+    gap = gap_report(df)
+    dcfg = cfg.get("data") or {}
+    warn_bars = dcfg.get("gap_warn_bars", 120) if not gap["expected_minutes"] >= 1440 - 0.5 \
+        else dcfg.get("gap_warn_bars_daily", 5)
+    for ln in format_gap_report(gap, warn_bars):
+        print(ln)
     print(DISCLAIMER)
     names = list(STRATEGIES) if a.strategy == "all" else [a.strategy]
     cap, crit = cfg["account"]["initial_capital"], cfg["criteria"]
 
+    summaries = []
     for name in names:
         params = cfg["strategies"][name]
         print(f"\n######## {name}  {params}")
@@ -63,31 +74,40 @@ def main(argv=None):
             os.makedirs(a.out, exist_ok=True)
             full["trades"].to_csv(os.path.join(a.out, f"trades_{name}.csv"), index=False)
 
-        s = in_out_of_sample(df, name, params, cfg, d1=d1)
-        print(f"\n-- แบ่ง IS/OOS ที่ {s['split_time']}")
-        print(format_report("In-sample", s["in_sample"]["metrics"], crit, s["in_sample"]["skipped_min_lot"]))
-        print(format_report("Out-of-sample", s["out_of_sample"]["metrics"], crit, s["out_of_sample"]["skipped_min_lot"]))
-
-        wf = walk_forward(df, name, params, cfg, d1=d1)
-        if wf["fallback_warning"]:
-            print("\n" + wf["fallback_warning"])
-        print(f"\n-- Walk-forward ({len(wf['folds'])} folds, รวมเฉพาะช่วง test)")
-        for fd in wf["folds"]:
-            m = fd.get("metrics")
-            print(f"  test {fd['test'][0].date()}..{fd['test'][1].date()} params={fd['params']} "
-                  + (f"เทรด={m['trades']} exp={m['expectancy_r']}" if m else "(ข้าม: train เทรดไม่พอ)"))
-        print(format_report("Walk-forward รวม (DD จำลองจาก R x risk%)", wf["pooled_metrics"], crit, wf["skipped_min_lot"]))
-
-        mc = monte_carlo(full["trades"]["r"].tolist(), cfg)
-        print("\n-- Monte Carlo สลับลำดับเทรด")
-        if mc["n_trades"] == 0:
-            print("  ไม่มีเทรดให้จำลอง")
+        full_m = compute_metrics(full["trades"], cap)
+        oos_res = wf = None
+        if a.no_validation:
+            print("\n-- ข้าม IS/OOS, walk-forward, Monte Carlo (--no-validation)")
         else:
-            print(f"  {mc['n_sims']} รอบ, {mc['n_trades']} เทรด: DD median={mc['dd_median']:.1f}% "
-                  f"p95={mc['dd_p95']:.1f}% P(DD>{crit['max_dd_pct']}%)={mc['prob_dd_over_limit']:.1%} "
-                  f"[{'ผ่าน' if mc['dd_p95_pass'] else 'ไม่ผ่าน'} DD p95 <= {crit['max_dd_pct']}%]")
-            print(f"  equity ปลาย p5/median/p95 = {mc['final_p5']:.0f}/{mc['final_median']:.0f}/{mc['final_p95']:.0f}")
+            s = in_out_of_sample(df, name, params, cfg, d1=d1)
+            print(f"\n-- แบ่ง IS/OOS ที่ {s['split_time']}")
+            print(format_report("In-sample", s["in_sample"]["metrics"], crit, s["in_sample"]["skipped_min_lot"]))
+            print(format_report("Out-of-sample", s["out_of_sample"]["metrics"], crit, s["out_of_sample"]["skipped_min_lot"]))
+            if s["split_time"] is not None:
+                oos_res = {"metrics": s["out_of_sample"]["metrics"], "skipped": s["out_of_sample"]["skipped_min_lot"]}
+
+            wf = walk_forward(df, name, params, cfg, d1=d1)
+            if wf["fallback_warning"]:
+                print("\n" + wf["fallback_warning"])
+            print(f"\n-- Walk-forward ({wf['n_folds']} folds, รวมเฉพาะช่วง test)")
+            for fd in wf["folds"]:
+                m = fd.get("metrics")
+                print(f"  test {fd['test'][0].date()}..{fd['test'][1].date()} params={fd['params']} "
+                      + (f"เทรด={m['trades']} exp={m['expectancy_r']}" if m else f"(ข้าม: {fd['skip_reason']})"))
+            print(format_walk_forward(wf, crit))
+
+            mc = monte_carlo(full["trades"]["r"].tolist(), cfg)
+            print("\n-- Monte Carlo สลับลำดับเทรด")
+            print(format_monte_carlo(mc, crit))
+        status, lines = overall_summary({"metrics": full_m, "skipped": full["skipped_min_lot"]}, oos_res, wf, crit)
+        print()
+        print("\n".join(lines))
+        summaries.append((name, status))
+    print("\n== สรุปรวมท้ายรายงาน ==")
+    for name, status in summaries:
+        print(f"  {name}: {status}")
     print("\nคำเตือน: ทดสอบหลายกลยุทธ์/พารามิเตอร์บนข้อมูลชุดเดียวเสี่ยง overfit ให้ดู OOS/walk-forward เป็นหลัก")
+    return summaries
 
 
 if __name__ == "__main__":

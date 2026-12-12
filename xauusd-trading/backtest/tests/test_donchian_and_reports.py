@@ -96,7 +96,7 @@ def test_ข้ามเกิน_50เปอร์เซ็นต์_ไม่�
     tr = pd.DataFrame({"r": [1.0] * 150, "pnl": [10.0] * 150})
     m = compute_metrics(tr, 1000)
     ok = format_report("x", m, cfg["criteria"], skipped=10)
-    assert "ไม่น่าเชื่อถือ ทุนไม่พอ" not in ok and "ผ่านครบทุกข้อ" in ok
+    assert "ไม่น่าเชื่อถือ ทุนไม่พอ" not in ok and "ผ่านทุกเกณฑ์ของส่วนนี้" in ok
     bad = format_report("x", m, cfg["criteria"], skipped=200)
     assert "ผล backtest ไม่น่าเชื่อถือ ทุนไม่พอสำหรับ SL ระยะนี้" in bad
     assert "สรุป: ไม่ผ่าน (ข้อมูลไม่พอ)" in bad

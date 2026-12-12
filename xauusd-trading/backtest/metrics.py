@@ -81,12 +81,26 @@ def _f(v, nd=3):
     return "n/a" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
 
 
-def format_report(title: str, m: dict, criteria: dict, skipped: int = 0) -> str:
+def _pct(v, nd=1):
+    """แสดงเปอร์เซ็นต์ ; ไม่มีค่า -> 'n/a' (ไม่ต่อ %)"""
+    return "n/a" if v is None else f"{v:.{nd}f}%"
+
+
+def is_insufficient(m: dict, criteria: dict, skipped: int = 0, ratio_trades: int = None) -> bool:
+    """สัดส่วนไม้ที่ถูกข้ามเพราะ min_lot เกิน max_skipped_ratio (ค่าตั้งต้น 50%) -> ข้อมูลไม่พอ
+    ratio_trades = จำนวนเทรดที่ใช้เป็นตัวหาร (ค่าตั้งต้น = m['trades'] ; walk-forward ส่งเทรด test+train)"""
+    ratio = skipped_ratio(skipped, m["trades"] if ratio_trades is None else ratio_trades)
+    return ratio is not None and ratio > criteria.get("max_skipped_ratio", 0.5)
+
+
+def format_report(title: str, m: dict, criteria: dict, skipped: int = 0, ratio_trades: int = None) -> str:
     """skipped = จำนวนสัญญาณที่ถูกข้ามเพราะ lot < min_lot ; ถ้าเกิน max_skipped_ratio (ค่าตั้งต้น 50%)
-    ผลสรุปเป็น 'ไม่ผ่าน (ข้อมูลไม่พอ)'"""
+    ผลสรุปเป็น 'ไม่ผ่าน (ข้อมูลไม่พอ)'
+    ratio_trades = ตัวหารของสัดส่วนที่ข้าม (ไม่ระบุ = m['trades']) ; walk-forward ใช้เทรด test+train
+    บรรทัด 'สรุปส่วนนี้' ใช้ตัดสินเฉพาะส่วนนั้น ไม่ใช่ผลสรุปรวม (ดู overall_summary)"""
     res = evaluate_criteria(m, criteria)
     lines = [f"== {title} ==",
-             f"  เทรด={m['trades']}  win rate={_f(m['win_rate'], 1)}%  expectancy={_f(m['expectancy_r'])}R  "
+             f"  เทรด={m['trades']}  win rate={_pct(m['win_rate'])}  expectancy={_f(m['expectancy_r'])}R  "
              f"PF={_f(m['profit_factor'], 2)}  maxDD={_f(m['max_dd_pct'], 2)}%  "
              f"กำไรสุทธิ={_f(m['net_profit'], 2)}  equity ปลาย={_f(m['final_equity'], 2)}"]
     if m.get("avg_cost_r") is not None:
@@ -99,13 +113,82 @@ def format_report(title: str, m: dict, criteria: dict, skipped: int = 0) -> str:
         lines.append(f"  คำเตือน: DD เกินเป้าหมาย {criteria.get('max_dd_target_pct', 15.0)}% (ยังไม่เกินเพดาน {criteria['max_dd_pct']}%)")
     if m["trades"] < criteria["min_trades"]:
         lines.append(f"  คำเตือน: เทรด {m['trades']} < {criteria['min_trades']} ไม่น่าเชื่อถือทางสถิติ ไม่ลดเกณฑ์")
-    ratio = skipped_ratio(skipped, m["trades"])
-    insufficient = ratio is not None and ratio > criteria.get("max_skipped_ratio", 0.5)
+    ratio = skipped_ratio(skipped, m["trades"] if ratio_trades is None else ratio_trades)
+    insufficient = is_insufficient(m, criteria, skipped, ratio_trades)
     if skipped:
-        lines.append(f"  ข้ามเทรด {skipped} ครั้งเพราะ lot ต่ำกว่า min_lot ({_f(ratio * 100 if ratio is not None else None, 1)}% ของสัญญาณ)")
+        lines.append(f"  ข้ามเทรด {skipped} ครั้งเพราะ lot ต่ำกว่า min_lot ({_pct(ratio * 100 if ratio is not None else None)} ของสัญญาณ)")
     if insufficient:
         lines.append("  คำเตือน: ผล backtest ไม่น่าเชื่อถือ ทุนไม่พอสำหรับ SL ระยะนี้")
         lines.append("  สรุป: ไม่ผ่าน (ข้อมูลไม่พอ)")
     else:
-        lines.append("  สรุป: " + ("ผ่านครบทุกข้อ" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))
+        lines.append("  สรุปส่วนนี้: " + ("ผ่านทุกเกณฑ์ของส่วนนี้" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))
     return "\n".join(lines)
+
+
+def format_walk_forward(wf: dict, criteria: dict) -> str:
+    """รายงาน walk-forward รวม: จำนวน fold ที่ใช้ได้/ถูกข้าม+เหตุผล, ตามด้วยรายงานผลรวม (ไม้ที่ข้ามนับรวม train)
+    ถ้า fold ที่ใช้ได้ < min_folds -> WF ไม่ผ่าน (fold ไม่พอ)"""
+    lines = [f"  fold ที่ใช้ได้ {wf['n_usable_folds']}/{wf['n_folds']} (ต้องการอย่างน้อย {wf['min_folds']})"]
+    if wf["n_skipped_folds"]:
+        lines.append(f"  fold ที่ถูกข้าม {wf['n_skipped_folds']} เพราะ train เทรดน้อยกว่า min_train_trades:")
+        lines += [f"    - {r}" for r in wf["skipped_fold_reasons"]]
+    if wf["insufficient_folds"]:
+        lines.append(f"  [ไม่ผ่าน] WF: fold ไม่พอ ({wf['n_usable_folds']} < {wf['min_folds']}) ผลรวมไม่น่าเชื่อถือ")
+    lines.append(format_report("Walk-forward รวม (DD ประมาณจาก R x risk%)", wf["pooled_metrics"], criteria,
+                               wf["skipped_min_lot"], wf["signals_trades"]))
+    return "\n".join(lines)
+
+
+def format_monte_carlo(mc: dict, criteria: dict) -> str:
+    """ข้อความ Monte Carlo (ใช้ดู drawdown เท่านั้น)"""
+    if mc["n_trades"] == 0:
+        return "  ไม่มีเทรดให้จำลอง"
+    lim = criteria["max_dd_pct"]
+    return "\n".join([
+        "  หมายเหตุ: ใช้ดู drawdown เท่านั้น (สลับลำดับเทรด equity ปลายทางเท่าเดิม)",
+        f"  {mc['n_sims']} รอบ, {mc['n_trades']} เทรด: DD median={mc['dd_median']:.1f}% "
+        f"p95={mc['dd_p95']:.1f}% P(DD>{lim}%)={mc['prob_dd_over_limit']:.1%} "
+        f"[{'ผ่าน' if mc['dd_p95_pass'] else 'ไม่ผ่าน'} DD p95 <= {lim}%]"])
+
+
+PASS, FAIL, UNKNOWN = "ผ่าน", "ไม่ผ่าน", "ยังสรุปไม่ได้"
+
+
+def section_status(m, criteria: dict, skipped: int = 0, ratio_trades: int = None):
+    """สถานะส่วนหนึ่ง: (PASS|FAIL|UNKNOWN, เหตุผล) ; m=None = ไม่ได้รัน/ไม่มีข้อมูล -> UNKNOWN
+    ข้อมูลไม่พอ (ข้ามเพราะ min_lot เกินสัดส่วน) -> UNKNOWN"""
+    if m is None:
+        return UNKNOWN, "ไม่ได้รัน/ไม่มีข้อมูล"
+    if is_insufficient(m, criteria, skipped, ratio_trades):
+        return UNKNOWN, "ข้อมูลไม่พอ (ข้ามไม้เพราะ min_lot มากเกินไป)"
+    bad = [x["name"] for x in evaluate_criteria(m, criteria) if not x["passed"]]
+    return (FAIL, "ไม่ผ่าน: " + ", ".join(bad)) if bad else (PASS, "ผ่านทุกเกณฑ์ของส่วนนี้")
+
+
+def overall_summary(full, oos, wf, criteria: dict):
+    """สรุปรวมท้ายรายงาน -> (status, lines)
+    full / oos = dict(metrics=..., skipped=...) หรือ None (ไม่ได้รัน) ; wf = ผลจาก walk_forward หรือ None
+    ผ่านเมื่อครบทุกข้อ: ชุดเต็มผ่านเกณฑ์, OOS ผ่าน, walk-forward ผ่าน (รวมมี fold พอ), จำนวนเทรดรวม (ชุดเต็ม) >= min_trades
+    มีข้อใดไม่ผ่านชัดเจน -> 'ไม่ผ่าน' ; ไม่มีข้อไม่ผ่านแต่มีข้อที่ไม่ได้รัน/ข้อมูลไม่พอ -> 'ยังสรุปไม่ได้'"""
+    parts = []
+    parts.append(("ชุดเต็ม", *(section_status(full["metrics"], criteria, full.get("skipped", 0)) if full else section_status(None, criteria))))
+    parts.append(("OOS", *(section_status(oos["metrics"], criteria, oos.get("skipped", 0)) if oos else section_status(None, criteria))))
+    if wf is None:
+        parts.append(("Walk-forward", *section_status(None, criteria)))
+    elif wf["insufficient_folds"]:
+        parts.append(("Walk-forward", FAIL, f"fold ไม่พอ ({wf['n_usable_folds']} < {wf['min_folds']})"))
+    else:
+        parts.append(("Walk-forward", *section_status(wf["pooled_metrics"], criteria, wf["skipped_min_lot"], wf["signals_trades"])))
+    if full:
+        n, need = full["metrics"]["trades"], criteria["min_trades"]
+        parts.append(("จำนวนเทรดรวม", PASS if n >= need else FAIL, f"{n} (ต้อง >= {need})"))
+    else:
+        parts.append(("จำนวนเทรดรวม", UNKNOWN, "ไม่ได้รัน/ไม่มีข้อมูล"))
+    states = [p[1] for p in parts]
+    status = FAIL if FAIL in states else (UNKNOWN if UNKNOWN in states else PASS)
+    head = {PASS: "ผ่านครบทุกข้อ (ชุดเต็ม, OOS, walk-forward, เทรดรวม)",
+            FAIL: "ไม่ผ่านอย่างน้อยหนึ่งข้อ",
+            UNKNOWN: "ยังสรุปไม่ได้ (บางส่วนไม่ได้รัน/ข้อมูลไม่พอ ไม่นับว่าผ่าน)"}[status]
+    lines = [f"สรุปรวม: {head}"] + [f"  - {n}: {st} ({why})" for n, st, why in parts]
+    lines.append("  หมายเหตุ: ผ่านเกณฑ์ไม่ได้รับประกันผลในอนาคต")
+    return status, lines

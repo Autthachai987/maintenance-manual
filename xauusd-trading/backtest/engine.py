@@ -5,12 +5,17 @@
 - ข้อมูลเป็นราคา bid ; ask = bid + spread
 - SL/TP คิดจาก ATR ที่แท่ง signal ; เทียบกับ high/low ในแท่ง ถ้าชนทั้ง SL และ TP ในแท่งเดียว ถือ SL ก่อน
 - gap ผ่าน SL เติมที่ open (แย่กว่า SL) ; SL เติมพร้อม slippage, TP เติมที่ระดับ TP
-- swap คิดทุก rollover (เปลี่ยนวันที่ระหว่างแท่ง i และ i+1) ที่ยังถือ position ; คืนวันพุธ x3
-- ถึงแท่งสุดท้ายแล้วยังถือ -> ปิดที่ close (reason EOD) โดยไม่คิด swap รอบนั้น
+- swap คิดทุกครั้งที่ถือข้าม rollover ; คืนที่ข้าม rollover ของวันพุธ x3
+    ข้อมูล intraday (ระยะแท่ง < 1 วัน): rollover จริงที่เวลา costs.rollover_hour_utc (UTC, ค่าตั้งต้น 22)
+      นับทุก rollover ที่อยู่ระหว่างแท่ง i กับ i+1 (เฉพาะวันจันทร์-ศุกร์ ; เสาร์-อาทิตย์ไม่คิด) ;
+      วันของ rollover = วันที่ตามปฏิทิน UTC ของเวลา rollover นั้น (พุธ 22:00 UTC = x3)
+    ข้อมูล D1 (ระยะแท่ง >= 1 วัน): คงนับตามวันที่เดิม = เปลี่ยนวันที่ระหว่างแท่ง i และ i+1 ใช้วันของแท่ง i
+- ถึงแท่งสุดท้ายแล้วยังถือ -> ปิดที่ close (reason EOD) โดยไม่คิด swap รอบนั้น และไม่คิด slippage ขาออก
 """
 import numpy as np
 import pandas as pd
 
+from data_loader import infer_bar_minutes
 from costs import entry_price, position_size, swap_charge
 from strategies.indicators import atr as calc_atr
 
@@ -39,8 +44,12 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
         lv = levels.reindex(df.index)
         lv_sl = lv["sl"].to_numpy(float)
         lv_xl = lv["xl"].to_numpy(float) if "xl" in lv.columns else np.full(len(df), np.nan)
-    days = df.index.normalize().to_numpy()
     wd = df.index.dayofweek.to_numpy()
+    bar_min = infer_bar_minutes(df)
+    daily = bar_min == bar_min and bar_min >= 1440 - 0.5  # D1: นับ swap ตามวันที่ ; อื่น ๆ: ตาม rollover จริง
+    shift = pd.Timedelta(0) if daily else pd.Timedelta(hours=float(cst.get("rollover_hour_utc", 22)))
+    # เลขวัน (นับจาก epoch) ของ "วัน rollover": intraday เลื่อนเวลาถอยหลัง rollover_hour แล้วตัดเป็นวัน
+    days = (df.index - shift).to_numpy().astype("datetime64[D]").astype(np.int64)
     n = len(df)
     spread, slip = cst["spread"], cst["slippage"]
 
@@ -94,8 +103,8 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
             if fill is not None:
                 gross = side * (fill - pos["entry"]) * pos["lots"] * acc["oz_per_lot"]
                 pnl = gross + pos["swap"]
-                # ต้นทุนสเปรด+slippage (ไม่รวม swap) ประมาณ = lots*oz*(spread + 2*slip) ; TP ไม่มี slip ขาออก
-                cost = pos["lots"] * acc["oz_per_lot"] * (spread + (slip if reason == "TP" else 2 * slip))
+                # ต้นทุนสเปรด+slippage (ไม่รวม swap) ประมาณ = lots*oz*(spread + 2*slip) ; TP/EOD ไม่มี slip ขาออก
+                cost = pos["lots"] * acc["oz_per_lot"] * (spread + (slip if reason in ("TP", "EOD") else 2 * slip))
                 equity += pnl
                 trades.append([df.index[pos["i0"]], df.index[i], side, pos["lots"], pos["entry"], fill,
                                pos["sl"], pos["tp"], pos["risk"], pnl, pos["swap"], pnl / pos["risk"],
@@ -105,7 +114,13 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
                 if np.isfinite(pos["xl"]) and (c[i] <= pos["xl"] if side == 1 else c[i] >= pos["xl"]):
                     pos["xf"] = True  # close กลับเข้ากรอบที่ตรึง -> ออกที่ open แท่งถัดไป
                 if days[i + 1] != days[i]:  # ยังถือข้าม rollover
-                    pos["swap"] += swap_charge(side, pos["lots"], int(wd[i]), cst)
+                    if daily:
+                        pos["swap"] += swap_charge(side, pos["lots"], int(wd[i]), cst)
+                    else:
+                        for d in range(int(days[i]) + 1, int(days[i + 1]) + 1):
+                            w = (d + 3) % 7  # 1970-01-01 = พฤหัส ; 0=จันทร์
+                            if w < 5:  # เสาร์-อาทิตย์ไม่คิด swap
+                                pos["swap"] += swap_charge(side, pos["lots"], w, cst)
 
         if pos is None:
             pending, pending_atr = sig[i], av[i]

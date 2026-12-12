@@ -1,6 +1,6 @@
-# Backtest XAUUSD swing (D1/H4) ทุนเล็ก
+# Backtest XAUUSD (D1/H4 swing และ M1) ทุนเล็ก
 
-โปรเจกต์ backtest แบบ Python สำหรับกลยุทธ์ swing ทอง (XAUUSD) บน D1/H4
+โปรเจกต์ backtest แบบ Python สำหรับกลยุทธ์ทอง (XAUUSD) บน D1/H4 (swing) และ M1 (กลยุทธ์ D `sma_stack` ซึ่งเป็นสไตล์ scalping)
 ไม่ดาวน์โหลดข้อมูลเอง และไม่รับประกันกำไรใด ๆ ผลที่ได้ขึ้นกับข้อมูลและค่าใน `config.yaml` เท่านั้น
 
 ## วิธีรัน
@@ -34,7 +34,9 @@ python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแ
 ## การตั้งค่า (`config.yaml`)
 
 - ทุน, `risk_pct` (ค่าตั้งต้น 0.5), ออนซ์ต่อ lot, `min_lot`, `lot_step`
-- สเปรด, slippage, swap long/short (USD ต่อ lot ต่อคืน), triple swap วันพุธ
+- สเปรด, slippage, swap long/short (USD ต่อ lot ต่อคืน), triple swap วันพุธ, `costs.rollover_hour_utc` (ค่าตั้งต้น 22)
+- `data.gap_warn_bars` (ค่าตั้งต้น 120 แท่ง ; D1 ใช้ `gap_warn_bars_daily` = 5) เกณฑ์เตือนช่องว่างข้อมูล
+- `validation.walk_forward.min_folds` (ค่าตั้งต้น 2), `min_train_trades` (ค่าตั้งต้น 20)
 - ตัวคูณ ATR สำหรับ SL/TP
 - ค่า spread/swap ในไฟล์เป็นค่าตัวอย่าง ต้องแก้ให้ตรงกับโบรกเกอร์ก่อนใช้
 
@@ -43,17 +45,34 @@ python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแ
 - signal ใช้ข้อมูลถึงแท่งที่ปิดแล้ว และเข้าที่ open ของแท่งถัดไป (ไม่มี look-ahead)
 - ถ้าแท่งเดียวชนทั้ง SL และ TP ถือว่าโดน SL ก่อน
 - position sizing แบบ fixed fractional ปัด lot ลง ถ้าต่ำกว่า `min_lot` จะข้ามเทรด (ตั้ง `below_min_lot: min_lot` เพื่อเข้าด้วย lot ต่ำสุด)
+- swap / rollover: ข้อมูล intraday (M1/H1/H4) นับ 1 คืนเมื่อถือข้ามเวลา `costs.rollover_hour_utc` (UTC) ;
+  rollover ของวันพุธ = x3 ; เสาร์-อาทิตย์ไม่คิด. ค่า 22 เป็นเพียงตัวอย่าง ต้องตรวจกับโบรกเกอร์ และต้องเลื่อนตาม DST
+  **หมายเหตุข้อมูล D1:** ไม่มีเวลาในวัน จึงคงนับตามวันที่เดิม (เปลี่ยนวันที่ระหว่างแท่ง = 1 คืน, แท่งวันพุธ = x3
+  โดยไม่ใช้ `rollover_hour_utc`) ซึ่งเป็นการประมาณ
+- เวลาในไฟล์ที่มี tz/offset จะแปลงเป็น UTC แล้วทิ้ง tz ; เวลาที่ไม่มี tz ถือว่าเป็น UTC/GMT อยู่แล้ว (Dukascopy = GMT)
+- ปิดท้ายข้อมูล (EOD) ปิดที่ close โดยไม่คิด slippage ขาออกและไม่คิด swap รอบสุดท้าย (ไม่นับใน `cost_usd`/`cost_r`)
 - ทุนเล็ก (เช่น 1000 USD) อาจข้ามเทรดเกือบทั้งหมด เพราะ SL บน D1 ห่างหลายสิบดอลลาร์ รายงานจะแจ้งจำนวนที่ข้าม
 
 ## การตรวจสอบและเกณฑ์
 
 - In-sample / out-of-sample, walk-forward, Monte Carlo สลับลำดับเทรด
 - เกณฑ์: เทรด >= 100, max drawdown <= 20%, expectancy > 0 รายงานผ่าน/ไม่ผ่านทีละข้อ
+- **สรุปรวมท้ายรายงาน** "ผ่านครบทุกข้อ" เมื่อครบ 4 ข้อ: ชุดเต็มผ่านเกณฑ์, OOS ผ่าน, walk-forward ผ่าน, จำนวนเทรดรวม >= `min_trades` ;
+  มีข้อไม่ผ่านชัดเจน = "ไม่ผ่าน" ; ส่วนที่ไม่ได้รัน (เช่น `--no-validation`) หรือข้อมูลไม่พอ = "ยังสรุปไม่ได้" (ไม่นับว่าผ่าน)
+  บรรทัด "สรุปส่วนนี้" ในแต่ละส่วนใช้ตัดสินเฉพาะส่วนนั้น ไม่ใช่ผลสรุปรวม
+- walk-forward: fold ที่ train เทรด < `min_train_trades` ถูกข้าม (รายงานจำนวนและเหตุผล) ; ต้องมี fold ที่ใช้ได้ >= `min_folds`
+  มิฉะนั้น WF = ไม่ผ่าน (fold ไม่พอ) ; สัดส่วนไม้ที่ข้ามเพราะ `min_lot` นับรวมช่วง train ด้วย (เกิน 50% = "ไม่ผ่าน (ข้อมูลไม่พอ)")
+- Monte Carlo ใช้ดู drawdown เท่านั้น (สลับลำดับเทรด equity ปลายทางเท่าเดิม)
+- ช่องว่างข้อมูล: รายงานจำนวนช่องว่างและช่องว่างยาวสุดเทียบระยะแท่งที่พบบ่อยสุด (ไม่นับเสาร์-อาทิตย์) เตือนเมื่อเกิน `data.gap_warn_bars`
+  (M1 ของทองมักมีช่วงพักรายวันราว 1 ชม. ซึ่งจะนับเป็นช่องว่างปกติ)
+- วิธีคำนวณ drawdown: คิดจาก equity ตอน "ปิดเทรด" เท่านั้น (ไม่ mark-to-market ระหว่างถือ) จึงอาจต่ำกว่า DD จริงระหว่างถือ ;
+  DD ของ walk-forward เป็นค่าประมาณจาก R x risk% (compounding) ไม่ใช่ equity จริงจาก engine
 - ทดสอบหลายกลยุทธ์/พารามิเตอร์บนข้อมูลชุดเดียวเสี่ยง overfit ให้ดู OOS และ walk-forward เป็นหลัก
 
 ## ข้อจำกัด
 
-เปิดได้ทีละ position, ออกด้วย SL/TP หรือปิดท้ายข้อมูลเท่านั้น, DD คิดจาก equity ตอนปิดเทรด (ไม่ mark-to-market), ไม่ตรวจ margin
+เปิดได้ทีละ position, ออกด้วย SL/TP, สัญญาณออกของกลยุทธ์ (เช่น Donchian exit, SMA13 ตัดสวน, close กลับเข้ากรอบของ C)
+หรือปิดท้ายข้อมูล (EOD), DD คิดจาก equity ตอนปิดเทรด (ไม่ mark-to-market), ไม่ตรวจ margin
 
 ## กลยุทธ์ D: sma_stack (M1) - คำเตือนสำคัญ
 - เป็นสมมติฐานที่ต้อง backtest ยังไม่ได้ทดสอบกับ XAUUSD ; ผู้ใช้กำหนดให้ใช้ไทม์เฟรม **M1 เท่านั้น**
@@ -61,6 +80,6 @@ python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแ
   กินสัดส่วนสูงมากของ 1R (รายงานแสดง "ต้นทุน ... R/เทรด") ค่า spread/slippage ใน `config.yaml` เป็นตัวอย่าง
   ต้องใช้ข้อมูลสเปรดจริงของโบรกเกอร์ก่อนเชื่อผลใด ๆ
 - คาบ SMA = จำนวนแท่ง M1 : 1440 = 1 วัน, 720 = 12 ชั่วโมง ; warm-up 1440 แท่ง (ไม่มีสัญญาณช่วงนี้)
-- swap คิดเฉพาะเมื่อถือข้าม rollover ; walk-forward ของ sma_stack ใช้ train/test เป็นแท่ง M1 แยกใน
+- swap คิดเฉพาะเมื่อถือข้าม rollover (`costs.rollover_hour_utc`) ; walk-forward ของ sma_stack ใช้ train/test เป็นแท่ง M1 แยกใน
   `validation.walk_forward.per_strategy` ; รันตัวอย่าง: `python run_backtest.py --csv xauusd_m1.csv --strategy sma_stack`
-- ข้อมูล ~500k แท่งรันได้ในเวลาไม่กี่วินาที (signal เป็น vectorized, engine วนทีละแท่ง) ดู `tests/test_sma_stack_m1.py`
+- ข้อมูล ~500k แท่ง (~1.4 ปี คิดจาก ~359,000 แท่ง/ปี) ได้ walk-forward 7 fold (train 150000 / test 50000) และรันได้ในเวลาไม่กี่วินาที (signal เป็น vectorized, engine วนทีละแท่ง) ดู `tests/test_sma_stack_m1.py`
