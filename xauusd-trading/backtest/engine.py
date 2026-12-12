@@ -15,7 +15,7 @@ from costs import entry_price, position_size, swap_charge
 from strategies.indicators import atr as calc_atr
 
 TRADE_COLS = ["entry_time", "exit_time", "side", "lots", "entry", "exit", "sl", "tp",
-              "risk_usd", "pnl", "swap", "r", "reason", "bars"]
+              "risk_usd", "pnl", "swap", "r", "reason", "bars", "cost_usd", "cost_r"]
 
 
 def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = None,
@@ -78,10 +78,12 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
             if fill is not None:
                 gross = side * (fill - pos["entry"]) * pos["lots"] * acc["oz_per_lot"]
                 pnl = gross + pos["swap"]
+                # ต้นทุนสเปรด+slippage (ไม่รวม swap) ประมาณ = lots*oz*(spread + 2*slip) ; TP ไม่มี slip ขาออก
+                cost = pos["lots"] * acc["oz_per_lot"] * (spread + (slip if reason == "TP" else 2 * slip))
                 equity += pnl
                 trades.append([df.index[pos["i0"]], df.index[i], side, pos["lots"], pos["entry"], fill,
                                pos["sl"], pos["tp"], pos["risk"], pnl, pos["swap"], pnl / pos["risk"],
-                               reason, i - pos["i0"] + 1])
+                               reason, i - pos["i0"] + 1, cost, cost / pos["risk"]])
                 pos = None
             elif days[i + 1] != days[i]:  # ยังถือข้าม rollover
                 pos["swap"] += swap_charge(side, pos["lots"], int(wd[i]), cst)

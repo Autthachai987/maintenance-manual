@@ -17,7 +17,11 @@ def _norm(c: str) -> str:
 
 
 def load_csv(path: str, drop_flat: bool = True) -> pd.DataFrame:
-    raw = pd.read_csv(path, sep=None, engine="python")
+    # เดา delimiter จากบรรทัดแรก แล้วใช้ C engine (เร็วกว่ามากสำหรับ M1 ~500k แถว)
+    with open(path, encoding="utf-8-sig") as fh:
+        head = fh.readline()
+    sep = "\t" if head.count("\t") >= 3 else (";" if head.count(";") >= 3 else ",")
+    raw = pd.read_csv(path, sep=sep, encoding="utf-8-sig")
     raw.columns = [_norm(c) for c in raw.columns]
 
     if "date" in raw.columns and "time" in raw.columns:  # MT5 แยกวัน/เวลา
@@ -59,3 +63,18 @@ def resample_ohlc(df: pd.DataFrame, rule: str) -> pd.DataFrame:
     if "volume" in df.columns:
         agg["volume"] = "sum"
     return df.resample(rule).agg(agg).dropna(subset=["open", "close"])
+
+
+TF_MINUTES = {"M1": 1, "M5": 5, "M15": 15, "M30": 30, "H1": 60, "H4": 240, "D1": 1440}
+
+
+def bars_to_minutes(n_bars: int, timeframe: str) -> int:
+    """จำนวนแท่ง -> นาที เช่น 1440 แท่ง M1 = 1440 นาที = 1 วัน ; 720 แท่ง M1 = 12 ชม."""
+    return int(n_bars) * TF_MINUTES[timeframe.upper()]
+
+
+def infer_bar_minutes(df: pd.DataFrame) -> float:
+    """ระยะห่างแท่งทั่วไป (median ของส่วนต่างเวลา, นาที)"""
+    if len(df) < 2:
+        return float("nan")
+    return float(df.index.to_series().diff().dropna().median().total_seconds() / 60.0)

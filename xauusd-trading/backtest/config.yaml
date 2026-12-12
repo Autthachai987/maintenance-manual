@@ -24,6 +24,7 @@ risk:
   tp_atr_mult: 3.0
 
 criteria:
+  # min_trades 100 ใช้กับทั้งชุด; M1 ควรได้เทรดเกิน 100 ง่าย (ข้อมูล ~1 ปี) แต่จำนวนมากไม่ได้แปลว่ามี edge
   min_trades: 100
   max_dd_pct: 20.0
   min_expectancy_r: 0.0      # ต้อง > ค่านี้
@@ -42,12 +43,16 @@ strategies:
     trend_slow: 200
     allow_short: true
   # กลยุทธ์ D: สมมติฐานที่ต้อง backtest (ยังไม่ทดสอบกับ XAUUSD)
-  # timeframe แนะนำ: H4 (ใช้ --resample 4h ถ้าไฟล์เป็น TF เล็กกว่า)
-  # คาบ SMA = "จำนวนแท่ง" ไม่ใช่วัน: H4 1440 แท่ง ~ 240 วัน, 720 ~ 120 วัน
-  # ถ้าใช้ D1 คาบ 1440 ~ 5.7 ปี ต้องมีข้อมูลยาวกว่านั้นมาก
-  # ต้องมี warm-up อย่างน้อย 1440 แท่งก่อนมีสัญญาณแรก (ช่วงนั้นไม่มีสัญญาณ)
+  # *** timeframe = M1 (ผู้ใช้กำหนด) ***
+  # คำเตือน: M1 เป็นสไตล์ scalping ไม่ใช่ swing (D1/H4) ที่เลือกไว้ตอนแรก
+  #   ATR(14) ของ M1 เล็กมาก -> SL แคบ -> สเปรด+slippage กินสัดส่วนใหญ่ของ 1R (ดู "ต้นทุน ... R/เทรด" ในรายงาน)
+  #   ค่า spread/slippage ใน costs เป็นตัวอย่าง ต้องใช้ข้อมูลสเปรดจริงของโบรกเกอร์ (สเปรดจริงเปลี่ยนตามเวลา/ข่าว)
+  # คาบ SMA = "จำนวนแท่ง M1": 1440 = 1 วัน (24 ชม.), 720 = 12 ชม., 55 = 55 นาที, 21 และ 13 นาที
+  # warm-up อย่างน้อย 1440 แท่ง (= 1 วัน) ก่อนมีสัญญาณแรก (ช่วงนั้นไม่มีสัญญาณ)
+  # ข้อมูล ~500k แท่ง M1 ~ 1 ปีของตลาดทอง (~1380 แท่ง/วันทำการ)
+  # swap คิดเฉพาะเมื่อถือข้าม rollover (M1 ส่วนใหญ่ปิดในวัน = ไม่มี swap)
   sma_stack:
-    timeframe: H4
+    timeframe: M1
     sma_periods: [1440, 720, 55, 21, 13]   # base, slow, mid, signal, fast
     use_base_filter: true                  # SMA720 > SMA1440 (long) / < (short)
     atr_mult: 2.0                          # SL = ATR(risk.atr_period) x atr_mult
@@ -57,8 +62,15 @@ strategies:
 validation:
   oos_fraction_in_sample: 0.7   # 70% แรก = in-sample, ที่เหลือ = out-of-sample
   walk_forward:
-    train_bars: 750
+    train_bars: 750            # ค่ากลาง (D1/H4)
     test_bars: 250
+    # override ต่อกลยุทธ์ (หน่วย = แท่งของ timeframe กลยุทธ์นั้น)
+    # sma_stack M1: train 150000 แท่ง (~5 เดือน, รวม warm-up 1440 แท่ง) / test 50000 แท่ง (~7 สัปดาห์)
+    # ต้องมีข้อมูลอย่างน้อย train+test = 200000 แท่ง ; ข้อมูล ~500k ได้ราว 2-3 fold
+    per_strategy:
+      sma_stack:
+        train_bars: 150000
+        test_bars: 50000
     min_train_trades: 20
     # ตาราง param ให้ปรับบน train (ว่าง = ไม่ optimize ใช้ค่าคงที่ข้างบน)
     grids:

@@ -31,6 +31,10 @@ def compute_metrics(trades: pd.DataFrame, initial_capital: float) -> dict:
     eq = np.concatenate([[initial_capital], initial_capital + np.cumsum(pnl)])
     m = _core(r, pnl)
     m.update(max_dd_pct=max_drawdown_pct(eq), net_profit=float(pnl.sum()), final_equity=float(eq[-1]))
+    if "cost_r" in trades.columns:
+        # สัดส่วนต้นทุน (สเปรด+slippage) ต่อ 1R : ยิ่งสูงยิ่งกิน edge (สำคัญมากบน M1)
+        m["avg_cost_r"] = float(trades["cost_r"].mean())
+        m["gross_expectancy_r"] = float((r + trades["cost_r"].to_numpy(float)).mean())
     return m
 
 
@@ -73,6 +77,9 @@ def format_report(title: str, m: dict, criteria: dict) -> str:
              f"  เทรด={m['trades']}  win rate={_f(m['win_rate'], 1)}%  expectancy={_f(m['expectancy_r'])}R  "
              f"PF={_f(m['profit_factor'], 2)}  maxDD={_f(m['max_dd_pct'], 2)}%  "
              f"กำไรสุทธิ={_f(m['net_profit'], 2)}  equity ปลาย={_f(m['final_equity'], 2)}"]
+    if m.get("avg_cost_r") is not None:
+        lines.append(f"  ต้นทุนสเปรด+slippage เฉลี่ย={m['avg_cost_r']:.3f}R/เทรด  "
+                     f"(expectancy ก่อนต้นทุนโดยประมาณ={m['gross_expectancy_r']:.3f}R)")
     for x in res:
         lines.append(f"  [{'ผ่าน' if x['passed'] else 'ไม่ผ่าน'}] {x['name']}: {_f(x['value'], 2)} (เกณฑ์ {x['threshold']})")
     lines.append("  สรุป: " + ("ผ่านครบทุกข้อ" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))

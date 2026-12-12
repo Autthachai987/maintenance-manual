@@ -32,6 +32,7 @@ def walk_forward(df, name, base_params, cfg):
     """เลื่อนหน้าต่าง train/test ; ถ้ามี grid ให้เลือก param ที่ expectancy สูงสุดบน train แล้วทดสอบบน test
     ผลรวม = เทรดจากช่วง test เท่านั้น"""
     wf = cfg["validation"]["walk_forward"]
+    wf = {**wf, **(wf.get("per_strategy") or {}).get(name, {})}  # M1 ใช้จำนวนแท่งต่างจากค่ากลาง
     tr, te, min_tr = wf["train_bars"], wf["test_bars"], wf.get("min_train_trades", 20)
     grid = (wf.get("grids") or {}).get(name) or {}
     keys = list(grid)

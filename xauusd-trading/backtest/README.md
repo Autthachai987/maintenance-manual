@@ -42,3 +42,13 @@ python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแ
 ## ข้อจำกัด
 
 เปิดได้ทีละ position, ออกด้วย SL/TP หรือปิดท้ายข้อมูลเท่านั้น, DD คิดจาก equity ตอนปิดเทรด (ไม่ mark-to-market), ไม่ตรวจ margin
+
+## กลยุทธ์ D: sma_stack (M1) - คำเตือนสำคัญ
+- เป็นสมมติฐานที่ต้อง backtest ยังไม่ได้ทดสอบกับ XAUUSD ; ผู้ใช้กำหนดให้ใช้ไทม์เฟรม **M1 เท่านั้น**
+- **M1 เป็นสไตล์ scalping ไม่ใช่ swing (D1/H4) ที่ผู้ใช้เลือกไว้ตอนแรก** : ATR M1 เล็ก SL แคบ ทำให้สเปรด+slippage
+  กินสัดส่วนสูงมากของ 1R (รายงานแสดง "ต้นทุน ... R/เทรด") ค่า spread/slippage ใน `config.yaml` เป็นตัวอย่าง
+  ต้องใช้ข้อมูลสเปรดจริงของโบรกเกอร์ก่อนเชื่อผลใด ๆ
+- คาบ SMA = จำนวนแท่ง M1 : 1440 = 1 วัน, 720 = 12 ชั่วโมง ; warm-up 1440 แท่ง (ไม่มีสัญญาณช่วงนี้)
+- swap คิดเฉพาะเมื่อถือข้าม rollover ; walk-forward ของ sma_stack ใช้ train/test เป็นแท่ง M1 แยกใน
+  `validation.walk_forward.per_strategy` ; รันตัวอย่าง: `python run_backtest.py --csv xauusd_m1.csv --strategy sma_stack`
+- ข้อมูล ~500k แท่งรันได้ในเวลาไม่กี่วินาที (signal เป็น vectorized, engine วนทีละแท่ง) ดู `tests/test_sma_stack_m1.py`
