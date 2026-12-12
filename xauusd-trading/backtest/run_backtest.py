@@ -27,7 +27,7 @@ def main(argv=None):
                     help="ไฟล์ D1 (ใช้กับกลยุทธ์ B ที่ --csv เป็น H4) ; ไม่ให้ = resample D1 จาก H4 เอง")
     ap.add_argument("--resample", default=None, help="รวมแท่ง เช่น 4h หรือ D (ถ้าไฟล์เป็น TF เล็กกว่า)")
     ap.add_argument("--no-validation", action="store_true",
-                    help="รันเฉพาะชุดเต็ม ไม่รัน IS/OOS, walk-forward, Monte Carlo (สรุปรวมจะไม่มีทางเป็น 'ผ่านครบทุกข้อ' ; อย่างมากเป็น 'ยังสรุปไม่ได้' ถ้าชุดเต็มไม่ไม่ผ่านชัดเจน)")
+                    help="รันเฉพาะชุดเต็ม ไม่รัน IS/OOS, walk-forward, Monte Carlo (สรุปรวมจะไม่มีทางเป็น 'ผ่านครบทุกข้อ' ; อย่างมากเป็น 'ยังสรุปไม่ได้' ถ้าชุดเต็มยังไม่มีข้อที่ไม่ผ่านชัดเจน)")
     ap.add_argument("--out", default=None, help="โฟลเดอร์บันทึก trades CSV")
     a = ap.parse_args(argv)
 

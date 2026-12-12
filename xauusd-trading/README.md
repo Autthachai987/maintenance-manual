@@ -44,7 +44,7 @@
    | C (`range_breakout`) | D1 |
    | D (`sma_stack`) | M1 |
 
-   ตัวอย่างคำสั่ง (รันจากโฟลเดอร์ `backtest/` หลัง `pip install -r requirements.txt`)
+   ตัวอย่างคำสั่ง (เริ่มจากโฟลเดอร์รากโปรเจกต์นี้ แล้ว `cd backtest` และ `pip install -r requirements.txt`)
 
    ```bash
    cd backtest

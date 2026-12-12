@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1000" width="900" height="1000" font-family="Tahoma, sans-serif" font-size="15">
-<title>รูปที่ 1 ผังขั้นตอนเข้า/ออกออเดอร์ swing XAUUSD</title>
+<title>รูปที่ 1 ผังขั้นตอนเข้า/ออกออเดอร์ XAUUSD (A–C swing, D M1)</title>
 <defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#333"/></marker></defs>
 <rect width="900" height="1000" fill="#fff"/>
-<text x="450" y="30" text-anchor="middle" font-size="20" font-weight="bold">รูปที่ 1 ผังเข้า/ออกออเดอร์ swing XAUUSD (ทุนเล็ก)</text>
+<text x="450" y="30" text-anchor="middle" font-size="20" font-weight="bold">รูปที่ 1 ผังเข้า/ออกออเดอร์ XAUUSD (A–C swing, D M1)</text>
 <g stroke="#333" stroke-width="1.5" fill="none" marker-end="url(#a)">
 <path d="M300,100 V130"/><path d="M300,190 V230"/><path d="M300,290 V330"/><path d="M300,390 V430"/><path d="M300,490 V530"/><path d="M300,590 V630"/><path d="M300,690 V730"/><path d="M300,790 V830"/><path d="M300,890 V920"/>
 <path d="M440,160 H735 V230"/><path d="M440,260 H620"/><path d="M440,360 H620"/><path d="M735,360 V290"/><path d="M850,260 H880 V940 H440"/>
@@ -23,20 +23,20 @@
 </g>
 <g text-anchor="middle">
 <text x="300" y="79">เริ่ม: จบแท่งแล้วเปิดกราฟ</text><text x="300" y="94" font-size="12">ไทม์เฟรม: A/C = D1, B = D1+H4, D = M1</text>
-<text x="300" y="152">① ตรวจเทรนด์/ตัวกรองตามกฎกลยุทธ์</text><text x="300" y="169" font-size="13">ที่เลือก (docs/04) เช่น โครงสร้างราคา/EMA</text><text x="300" y="185" font-size="13">เกณฑ์ต้อง backtest ก่อนใช้จริง</text>
+<text x="300" y="152">① ตรวจเทรนด์/ตัวกรองตามกฎกลยุทธ์</text><text x="300" y="169" font-size="13">ที่เลือก (docs/04) เช่น EMA/SMA</text><text x="300" y="185" font-size="13">เกณฑ์ต้อง backtest ก่อนใช้จริง</text>
 <text x="300" y="252">② มีสัญญาณตามกฎกลยุทธ์ที่เลือก?</text><text x="300" y="269" font-size="13">(ตามกฎใน docs/04 ; กรอบเวลาต่างกัน</text><text x="300" y="285" font-size="13">ต้อง backtest ก่อนใช้จริง)</text>
 <text x="300" y="355">③ ข่าวแรงใกล้ถึง?</text><text x="300" y="377" font-size="13">(เช็กปฏิทินข่าวจริงก่อนเข้า)</text>
 <text x="300" y="455">④ ตั้ง SL</text><text x="300" y="477" font-size="13">SL ตามกฎของกลยุทธ์ที่เลือก (docs/04)</text>
 <text x="300" y="555">⑤ คำนวณ lot (ดู form1)</text><text x="300" y="577" font-size="13">ปัดลงตาม lot step โบรกเกอร์</text>
 <text x="300" y="655">⑥ เข้าออเดอร์ + SL ทันที</text><text x="300" y="677" font-size="13">ตรวจ spread/สภาพคล่องก่อนกด</text>
 <text x="300" y="750">⑦ เลื่อน SL เฉพาะที่กฎกลยุทธ์ระบุ</text><text x="300" y="766" font-size="12">(ถ้าเลื่อนเป็นวินัยส่วนตัว บันทึกใน journal)</text><text x="300" y="781" font-size="12">ห้ามขยับ SL ให้ไกลออกไป</text>
-<text x="300" y="855">⑧ ออก: ชน SL / TP / สัญญาณกลับ</text><text x="300" y="877" font-size="13">หรือปิดก่อนข่าวแรง</text>
+<text x="300" y="855">⑧ ออก: SL / TP / สัญญาณออก</text><text x="300" y="877" font-size="13">หรือปิดก่อนข่าวแรง</text>
 <text x="300" y="945">⑨ บันทึก journal แล้วจบ</text>
 <text x="735" y="255">ไม่เข้า</text><text x="735" y="277" font-size="13">รอแท่งถัดไป/บันทึกเหตุผล</text>
 <text x="735" y="385">ข่าวแรงใกล้ถึง: งดเข้า</text><text x="735" y="407" font-size="13">รอข่าวผ่านแล้วประเมินใหม่</text>
 </g>
-<g font-size="13" fill="#900"><text x="450" y="152">ไม่ใช่เทรนด์</text><text x="450" y="252">ไม่มีสัญญาณ</text><text x="450" y="352">ใช่</text></g>
-<g font-size="13" fill="#060"><text x="308" y="215">ใช่ (มีเทรนด์)</text><text x="308" y="315">มีสัญญาณ</text><text x="308" y="415">ไม่มี/ผ่าน</text></g>
+<g font-size="13" fill="#900"><text x="450" y="152">ไม่ผ่านตัวกรอง</text><text x="450" y="252">ไม่มีสัญญาณ</text><text x="450" y="352">ใช่</text></g>
+<g font-size="13" fill="#060"><text x="308" y="215">ผ่านตัวกรอง</text><text x="308" y="315">มีสัญญาณ</text><text x="308" y="415">ไม่มี/ผ่าน</text></g>
 <text x="660" y="932" text-anchor="middle" font-size="13" fill="#036">ไม่เข้า: บันทึกไม้ที่ข้ามด้วย (docs/06)</text>
 <text x="450" y="990" text-anchor="middle" font-size="12" fill="#555">ไม่ใช่มาตราส่วนจริง — ผังแนวคิด; ค่าพารามิเตอร์ทั้งหมดเป็นสมมติฐานที่ต้อง backtest ไม่ใช่คำแนะนำการลงทุน</text>
 </svg>
