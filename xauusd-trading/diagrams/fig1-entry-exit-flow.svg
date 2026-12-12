@@ -22,8 +22,8 @@
 <rect x="620" y="360" width="230" height="60" fill="#ffd"/>
 </g>
 <g text-anchor="middle">
-<text x="300" y="85">เริ่ม: จบแท่ง D1/H4 แล้วเปิดกราฟ</text>
-<text x="300" y="155">① ตรวจเทรนด์ D1</text><text x="300" y="177" font-size="13">(โครงสร้างราคา/EMA — เกณฑ์ต้อง backtest)</text>
+<text x="300" y="79">เริ่ม: จบแท่งแล้วเปิดกราฟ</text><text x="300" y="94" font-size="12">ไทม์เฟรม: A/C = D1, B = D1+H4, D = M1</text>
+<text x="300" y="152">① ตรวจเทรนด์/ตัวกรองตามกฎกลยุทธ์</text><text x="300" y="169" font-size="13">ที่เลือก (docs/04) เช่น โครงสร้างราคา/EMA</text><text x="300" y="185" font-size="13">เกณฑ์ต้อง backtest ก่อนใช้จริง</text>
 <text x="300" y="252">② มีสัญญาณตามกฎกลยุทธ์ที่เลือก?</text><text x="300" y="269" font-size="13">(ตามกฎใน docs/04 ; กรอบเวลาต่างกัน</text><text x="300" y="285" font-size="13">ต้อง backtest ก่อนใช้จริง)</text>
 <text x="300" y="355">③ ข่าวแรงใกล้ถึง?</text><text x="300" y="377" font-size="13">(เช็กปฏิทินข่าวจริงก่อนเข้า)</text>
 <text x="300" y="455">④ ตั้ง SL</text><text x="300" y="477" font-size="13">SL ตามกฎของกลยุทธ์ที่เลือก (docs/04)</text>
