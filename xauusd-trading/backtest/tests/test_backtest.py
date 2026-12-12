@@ -10,7 +10,7 @@ from metrics import compute_metrics, evaluate_criteria
 from strategies import STRATEGIES
 from validation import monte_carlo
 
-PARAMS = {"ema_trend": {"fast": 5, "slow": 15}, "donchian_breakout": {"lookback": 10},
+PARAMS = {"donchian_breakout": {"ema_filter_fast": 5, "ema_filter_slow": 15, "entry_n": 10, "exit_n": 5},
           "pullback_in_trend": {"pull": 5, "trend_fast": 10, "trend_slow": 30},
           "sma_stack": {"sma_periods": [60, 40, 20, 8, 4], "use_base_filter": True}}
 
