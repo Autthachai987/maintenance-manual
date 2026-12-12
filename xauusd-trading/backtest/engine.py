@@ -18,12 +18,17 @@ TRADE_COLS = ["entry_time", "exit_time", "side", "lots", "entry", "exit", "sl", 
               "risk_usd", "pnl", "swap", "r", "reason", "bars"]
 
 
-def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = None) -> dict:
+def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = None,
+               exit_signal: pd.Series = None) -> dict:
+    """exit_signal (ไม่บังคับ): ที่แท่ง i ค่า -1 = ปิด long, +1 = ปิด short ที่ open แท่ง i+1
+    cfg["risk"]["tp_atr_mult"] = None -> ไม่มี TP"""
     acc, cst, rk = cfg["account"], cfg["costs"], cfg["risk"]
     if atr is None:
         atr = calc_atr(df, rk["atr_period"])
     o, h, l, c = (df[k].to_numpy(float) for k in ("open", "high", "low", "close"))
     sig = signal.reindex(df.index).fillna(0).to_numpy(int)
+    xs = (np.zeros(len(df), int) if exit_signal is None
+          else exit_signal.reindex(df.index).fillna(0).to_numpy(int))
     av = atr.reindex(df.index).to_numpy(float)
     days = df.index.normalize().to_numpy()
     wd = df.index.dayofweek.to_numpy()
@@ -40,7 +45,8 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
             pending = 0
             if np.isfinite(a) and a > 0:
                 entry = entry_price(side, o[i], spread, slip)
-                sl_d, tp_d = rk["sl_atr_mult"] * a, rk["tp_atr_mult"] * a
+                sl_d = rk["sl_atr_mult"] * a
+                tp_d = np.inf if rk.get("tp_atr_mult") is None else rk["tp_atr_mult"] * a
                 lots = position_size(equity, acc["risk_pct"], sl_d, acc["oz_per_lot"],
                                      acc["lot_step"], acc["min_lot"], acc.get("below_min_lot", "skip"))
                 if lots <= 0:
@@ -54,7 +60,9 @@ def run_engine(df: pd.DataFrame, signal: pd.Series, cfg: dict, atr: pd.Series = 
         if pos is not None:
             side, gap_ok = pos["side"], i > pos["i0"]
             fill = reason = None
-            if side == 1:
+            if gap_ok and xs[i - 1] == -side:  # สัญญาณออกจากแท่งก่อนหน้า -> ออกที่ open
+                fill, reason = (o[i] - slip, "SIG") if side == 1 else (o[i] + spread + slip, "SIG")
+            elif side == 1:
                 if l[i] <= pos["sl"]:
                     fill, reason = (min(pos["sl"], o[i]) if gap_ok else pos["sl"]) - slip, "SL"
                 elif h[i] >= pos["tp"]:
