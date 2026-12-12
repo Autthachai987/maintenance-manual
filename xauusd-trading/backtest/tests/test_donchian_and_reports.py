@@ -99,7 +99,7 @@ def test_ข้ามเกิน_50เปอร์เซ็นต์_ไม่�
     assert "ไม่น่าเชื่อถือ ทุนไม่พอ" not in ok and "ผ่านทุกเกณฑ์ของส่วนนี้" in ok
     bad = format_report("x", m, cfg["criteria"], skipped=200)
     assert "ผล backtest ไม่น่าเชื่อถือ ทุนไม่พอสำหรับ SL ระยะนี้" in bad
-    assert "สรุป: ไม่ผ่าน (ข้อมูลไม่พอ)" in bad
+    assert "สรุปส่วนนี้: ยังสรุปไม่ได้ (ข้อมูลไม่พอ)" in bad
 
 
 # ---------- walk-forward fallback ----------

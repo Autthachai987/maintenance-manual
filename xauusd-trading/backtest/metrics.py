@@ -93,9 +93,10 @@ def is_insufficient(m: dict, criteria: dict, skipped: int = 0, ratio_trades: int
     return ratio is not None and ratio > criteria.get("max_skipped_ratio", 0.5)
 
 
-def format_report(title: str, m: dict, criteria: dict, skipped: int = 0, ratio_trades: int = None) -> str:
+def format_report(title: str, m: dict, criteria: dict, skipped: int = 0, ratio_trades: int = None,
+                  summary_override: str = None) -> str:
     """skipped = จำนวนสัญญาณที่ถูกข้ามเพราะ lot < min_lot ; ถ้าเกิน max_skipped_ratio (ค่าตั้งต้น 50%)
-    ผลสรุปเป็น 'ไม่ผ่าน (ข้อมูลไม่พอ)'
+    ผลสรุปเป็น 'ยังสรุปไม่ได้ (ข้อมูลไม่พอ)'
     ratio_trades = ตัวหารของสัดส่วนที่ข้าม (ไม่ระบุ = m['trades']) ; walk-forward ใช้เทรด test+train
     บรรทัด 'สรุปส่วนนี้' ใช้ตัดสินเฉพาะส่วนนั้น ไม่ใช่ผลสรุปรวม (ดู overall_summary)"""
     res = evaluate_criteria(m, criteria)
@@ -119,7 +120,9 @@ def format_report(title: str, m: dict, criteria: dict, skipped: int = 0, ratio_t
         lines.append(f"  ข้ามเทรด {skipped} ครั้งเพราะ lot ต่ำกว่า min_lot ({_pct(ratio * 100 if ratio is not None else None)} ของสัญญาณ)")
     if insufficient:
         lines.append("  คำเตือน: ผล backtest ไม่น่าเชื่อถือ ทุนไม่พอสำหรับ SL ระยะนี้")
-        lines.append("  สรุป: ไม่ผ่าน (ข้อมูลไม่พอ)")
+        lines.append("  สรุปส่วนนี้: ยังสรุปไม่ได้ (ข้อมูลไม่พอ)")
+    elif summary_override:
+        lines.append("  สรุปส่วนนี้: " + summary_override)
     else:
         lines.append("  สรุปส่วนนี้: " + ("ผ่านทุกเกณฑ์ของส่วนนี้" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))
     return "\n".join(lines)
@@ -135,7 +138,8 @@ def format_walk_forward(wf: dict, criteria: dict) -> str:
     if wf["insufficient_folds"]:
         lines.append(f"  [ไม่ผ่าน] WF: fold ไม่พอ ({wf['n_usable_folds']} < {wf['min_folds']}) ผลรวมไม่น่าเชื่อถือ")
     lines.append(format_report("Walk-forward รวม (DD ประมาณจาก R x risk%)", wf["pooled_metrics"], criteria,
-                               wf["skipped_min_lot"], wf["signals_trades"]))
+                               wf["skipped_min_lot"], wf["signals_trades"],
+                               "ไม่ผ่าน (fold ไม่พอ)" if wf["insufficient_folds"] else None))
     return "\n".join(lines)
 
 

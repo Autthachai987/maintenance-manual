@@ -87,6 +87,7 @@ def test_wf_min_folds_ค่าตั้งต้น_2_และ_fold_ไม่�
     assert r["insufficient_folds"]
     txt = format_walk_forward(r, cfg["criteria"])
     assert "fold ไม่พอ" in txt and "ไม่ผ่าน" in txt
+    assert "สรุปส่วนนี้: ไม่ผ่าน (fold ไม่พอ)" in txt and "ผ่านทุกเกณฑ์ของส่วนนี้" not in txt
     st, _ = overall_summary({"metrics": _m()}, {"metrics": _m()}, r, cfg["criteria"])
     assert st == "ไม่ผ่าน"
 
@@ -114,7 +115,7 @@ def test_wf_นับไม้ที่ข้ามเพราะ_min_lot_ช�
     assert r["skipped_min_lot_train"] > 0
     assert r["skipped_min_lot"] == r["skipped_min_lot_train"] + r["skipped_min_lot_test"]
     txt = format_walk_forward(r, cfg["criteria"])
-    assert "(ข้อมูลไม่พอ)" in txt
+    assert "สรุปส่วนนี้: ยังสรุปไม่ได้ (ข้อมูลไม่พอ)" in txt and "ไม่ผ่าน (ข้อมูลไม่พอ)" not in txt
     assert "ข้ามเทรด" in txt
 
 
