@@ -1,4 +1,4 @@
-"""รัน backtest: python run_backtest.py --csv ข้อมูล.csv [--strategy ema_trend] [--out out_dir]"""
+"""รัน backtest: python run_backtest.py --csv ข้อมูล.csv [--strategy donchian_breakout] [--out out_dir]"""
 import argparse
 import os
 import sys
@@ -55,26 +55,25 @@ def main(argv=None):
                 if tf.upper() == "M1":
                     print("  คำเตือน: M1 = scalping ไม่ใช่ swing; ต้นทุนสูงมากเทียบ SL ต้องใช้สเปรดจริงของโบรกเกอร์")
         full = run_strategy(df, name, params, cfg)
-        print(format_report("ทั้งชุดข้อมูล", compute_metrics(full["trades"], cap), crit))
-        if full["skipped_min_lot"]:
-            print(f"  ข้ามเทรด {full['skipped_min_lot']} ครั้งเพราะ lot ต่ำกว่า min_lot "
-                  f"(ทุน/ความเสี่ยงเล็กเกินไปสำหรับ SL ระยะนี้)")
+        print(format_report("ทั้งชุดข้อมูล", compute_metrics(full["trades"], cap), crit, full["skipped_min_lot"]))
         if a.out:
             os.makedirs(a.out, exist_ok=True)
             full["trades"].to_csv(os.path.join(a.out, f"trades_{name}.csv"), index=False)
 
         s = in_out_of_sample(df, name, params, cfg)
         print(f"\n-- แบ่ง IS/OOS ที่ {s['split_time']}")
-        print(format_report("In-sample", s["in_sample"]["metrics"], crit))
-        print(format_report("Out-of-sample", s["out_of_sample"]["metrics"], crit))
+        print(format_report("In-sample", s["in_sample"]["metrics"], crit, s["in_sample"]["skipped_min_lot"]))
+        print(format_report("Out-of-sample", s["out_of_sample"]["metrics"], crit, s["out_of_sample"]["skipped_min_lot"]))
 
         wf = walk_forward(df, name, params, cfg)
+        if wf["fallback_warning"]:
+            print("\n" + wf["fallback_warning"])
         print(f"\n-- Walk-forward ({len(wf['folds'])} folds, รวมเฉพาะช่วง test)")
         for fd in wf["folds"]:
             m = fd.get("metrics")
             print(f"  test {fd['test'][0].date()}..{fd['test'][1].date()} params={fd['params']} "
                   + (f"เทรด={m['trades']} exp={m['expectancy_r']}" if m else "(ข้าม: train เทรดไม่พอ)"))
-        print(format_report("Walk-forward รวม (DD จำลองจาก R x risk%)", wf["pooled_metrics"], crit))
+        print(format_report("Walk-forward รวม (DD จำลองจาก R x risk%)", wf["pooled_metrics"], crit, wf["skipped_min_lot"]))
 
         mc = monte_carlo(full["trades"]["r"].tolist(), cfg)
         print("\n-- Monte Carlo สลับลำดับเทรด")

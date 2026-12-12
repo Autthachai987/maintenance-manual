@@ -55,23 +55,35 @@ def metrics_from_r(r, risk_pct: float, initial_capital: float) -> dict:
 
 
 def evaluate_criteria(m: dict, criteria: dict) -> list:
-    """คืนรายการ {name, value, threshold, passed}"""
+    """คืนรายการ {name, value, threshold, passed, warn}
+    DD สองระดับ: > max_dd_pct (เพดาน) = ไม่ผ่าน ; max_dd_target_pct..max_dd_pct = ผ่านแบบมีคำเตือน"""
     exp = m.get("expectancy_r")
+    cap_dd = criteria["max_dd_pct"]
+    target_dd = criteria.get("max_dd_target_pct", 15.0)
+    dd_ok = m["trades"] > 0 and m["max_dd_pct"] <= cap_dd
     items = [
-        ("จำนวนเทรด", m["trades"], f">= {criteria['min_trades']}", m["trades"] >= criteria["min_trades"]),
-        ("Max drawdown (%)", m["max_dd_pct"], f"<= {criteria['max_dd_pct']}",
-         m["trades"] > 0 and m["max_dd_pct"] <= criteria["max_dd_pct"]),
+        ("จำนวนเทรด", m["trades"], f">= {criteria['min_trades']}", m["trades"] >= criteria["min_trades"], False),
+        ("Max drawdown (%)", m["max_dd_pct"], f"เป้าหมาย < {target_dd} ; เพดาน <= {cap_dd}", dd_ok,
+         dd_ok and m["max_dd_pct"] >= target_dd),
         ("Expectancy (R/เทรด)", exp, f"> {criteria['min_expectancy_r']}",
-         exp is not None and exp > criteria["min_expectancy_r"]),
+         exp is not None and exp > criteria["min_expectancy_r"], False),
     ]
-    return [{"name": a, "value": b, "threshold": c, "passed": bool(d)} for a, b, c, d in items]
+    return [{"name": a, "value": b, "threshold": c, "passed": bool(d), "warn": bool(w)} for a, b, c, d, w in items]
+
+
+def skipped_ratio(skipped: int, trades: int):
+    """สัดส่วนสัญญาณที่ถูกข้ามเพราะ lot < min_lot (None ถ้าไม่มีสัญญาณเลย)"""
+    total = skipped + trades
+    return None if total == 0 else skipped / total
 
 
 def _f(v, nd=3):
     return "n/a" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
 
 
-def format_report(title: str, m: dict, criteria: dict) -> str:
+def format_report(title: str, m: dict, criteria: dict, skipped: int = 0) -> str:
+    """skipped = จำนวนสัญญาณที่ถูกข้ามเพราะ lot < min_lot ; ถ้าเกิน max_skipped_ratio (ค่าตั้งต้น 50%)
+    ผลสรุปเป็น 'ไม่ผ่าน (ข้อมูลไม่พอ)'"""
     res = evaluate_criteria(m, criteria)
     lines = [f"== {title} ==",
              f"  เทรด={m['trades']}  win rate={_f(m['win_rate'], 1)}%  expectancy={_f(m['expectancy_r'])}R  "
@@ -81,6 +93,19 @@ def format_report(title: str, m: dict, criteria: dict) -> str:
         lines.append(f"  ต้นทุนสเปรด+slippage เฉลี่ย={m['avg_cost_r']:.3f}R/เทรด  "
                      f"(expectancy ก่อนต้นทุนโดยประมาณ={m['gross_expectancy_r']:.3f}R)")
     for x in res:
-        lines.append(f"  [{'ผ่าน' if x['passed'] else 'ไม่ผ่าน'}] {x['name']}: {_f(x['value'], 2)} (เกณฑ์ {x['threshold']})")
-    lines.append("  สรุป: " + ("ผ่านครบทุกข้อ" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))
+        tag = "ผ่าน (มีคำเตือน)" if x["passed"] and x["warn"] else ("ผ่าน" if x["passed"] else "ไม่ผ่าน")
+        lines.append(f"  [{tag}] {x['name']}: {_f(x['value'], 2)} (เกณฑ์ {x['threshold']})")
+    if any(x["warn"] for x in res):
+        lines.append(f"  คำเตือน: DD เกินเป้าหมาย {criteria.get('max_dd_target_pct', 15.0)}% (ยังไม่เกินเพดาน {criteria['max_dd_pct']}%)")
+    if m["trades"] < criteria["min_trades"]:
+        lines.append(f"  คำเตือน: เทรด {m['trades']} < {criteria['min_trades']} ไม่น่าเชื่อถือทางสถิติ ไม่ลดเกณฑ์")
+    ratio = skipped_ratio(skipped, m["trades"])
+    insufficient = ratio is not None and ratio > criteria.get("max_skipped_ratio", 0.5)
+    if skipped:
+        lines.append(f"  ข้ามเทรด {skipped} ครั้งเพราะ lot ต่ำกว่า min_lot ({_f(ratio * 100 if ratio is not None else None, 1)}% ของสัญญาณ)")
+    if insufficient:
+        lines.append("  คำเตือน: ผล backtest ไม่น่าเชื่อถือ ทุนไม่พอสำหรับ SL ระยะนี้")
+        lines.append("  สรุป: ไม่ผ่าน (ข้อมูลไม่พอ)")
+    else:
+        lines.append("  สรุป: " + ("ผ่านครบทุกข้อ" if all(x["passed"] for x in res) else "ไม่ผ่านอย่างน้อยหนึ่งข้อ"))
     return "\n".join(lines)

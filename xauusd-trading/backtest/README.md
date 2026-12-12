@@ -10,7 +10,7 @@ cd xauusd-trading/backtest
 pip install -r requirements.txt
 pytest                      # ทดสอบโค้ด (ใช้ข้อมูลสังเคราะห์ ไม่ใช่ข้อมูลจริง)
 python run_backtest.py --csv ไฟล์ของคุณ.csv                       # ทุกกลยุทธ์
-python run_backtest.py --csv xauusd_d1.csv --strategy ema_trend --out out/
+python run_backtest.py --csv xauusd_d1.csv --strategy donchian_breakout --out out/
 python run_backtest.py --csv xauusd_h1.csv --resample 4h          # รวมแท่ง H1 เป็น H4
 ```
 

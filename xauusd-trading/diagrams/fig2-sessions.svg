@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 420" width="1040" height="420" font-family="Tahoma, sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 470" width="1040" height="470" font-family="Tahoma, sans-serif" font-size="14">
 <title>รูปที่ 2 ช่วงเวลาตลาดหลัก 24 ชม. (เวลาไทย UTC+7)</title>
-<rect width="1040" height="420" fill="#fff"/>
+<rect width="1040" height="470" fill="#fff"/>
 <text x="520" y="28" text-anchor="middle" font-size="19" font-weight="bold">รูปที่ 2 ช่วงเวลาตลาดหลัก 24 ชม. เวลาไทย (UTC+7)</text>
 <g stroke="#ddd"><path d="M40,60 V300"/><path d="M80,60 V300"/><path d="M120,60 V300"/><path d="M160,60 V300"/><path d="M200,60 V300"/><path d="M240,60 V300"/><path d="M280,60 V300"/><path d="M320,60 V300"/><path d="M360,60 V300"/><path d="M400,60 V300"/><path d="M440,60 V300"/><path d="M480,60 V300"/><path d="M520,60 V300"/><path d="M560,60 V300"/><path d="M600,60 V300"/><path d="M640,60 V300"/><path d="M680,60 V300"/><path d="M720,60 V300"/><path d="M760,60 V300"/><path d="M800,60 V300"/><path d="M840,60 V300"/><path d="M880,60 V300"/><path d="M920,60 V300"/><path d="M960,60 V300"/><path d="M1000,60 V300"/></g>
 <g text-anchor="middle" font-size="11" fill="#333">
@@ -18,9 +18,12 @@
 <rect x="40" y="254" width="200" height="30" fill="#f99" stroke="#333"/>
 </g>
 <rect x="840" y="60" width="160" height="240" fill="#fc0" fill-opacity="0.3" stroke="#a80" stroke-dasharray="5,3"/>
-<text x="920" y="320" text-anchor="middle" font-weight="bold" fill="#850">Overlap London–NY</text>
-<text x="920" y="338" text-anchor="middle" fill="#850">20:00–00:00 น. (13:00–17:00 GMT)</text>
+<text x="890" y="320" text-anchor="middle" font-weight="bold" fill="#850">Overlap London–NY</text>
+<text x="890" y="338" text-anchor="middle" fill="#850">20:00–00:00 น. (13:00–17:00 GMT)</text>
 <text x="40" y="375" font-size="13" fill="#900" font-weight="bold">หมายเหตุ: ประมาณการ เวลาเลื่อนตาม DST ต้องเช็กจริง</text>
-<text x="40" y="395" font-size="12" fill="#555">เวลาเปิด–ปิดของแต่ละตลาด (ยกเว้น overlap London–NY ที่อ้างอิง 13:00–17:00 GMT) เป็นค่าโดยประมาณ ไม่ใช่เวลาทางการ; แกนเวลาเป็นสเกลเชิงเส้น 1 ชม. = 40 หน่วย ไม่ใช่ข้อมูลตลาดจริง</text>
-<text x="40" y="412" font-size="12" fill="#555">ไม่ใช่คำแนะนำการลงทุน</text>
+<text x="40" y="396" font-size="13" fill="#900" font-weight="bold">เวลาในภาพเป็นเวลาฤดูหนาวของฝั่ง GMT (ไม่ใช่เวลาออมแสง) ประมาณการ</text>
+<text x="40" y="414" font-size="13" fill="#900" font-weight="bold">ต้องตรวจกับแหล่งทางการและโบรกเกอร์</text>
+<text x="40" y="436" font-size="12" fill="#555">เวลาเปิด–ปิดของแต่ละตลาด (ยกเว้น overlap London–NY ที่อ้างอิง 13:00–17:00 GMT) เป็นค่าโดยประมาณ ไม่ใช่เวลาทางการ;</text>
+<text x="40" y="452" font-size="12" fill="#555">แกนเวลาเป็นสเกลเชิงเส้น 1 ชม. = 40 หน่วย ไม่ใช่ข้อมูลตลาดจริง</text>
+<text x="40" y="466" font-size="12" fill="#555">ไม่ใช่คำแนะนำการลงทุน</text>
 </svg>

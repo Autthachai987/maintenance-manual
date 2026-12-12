@@ -5,7 +5,7 @@
 <text x="450" y="30" text-anchor="middle" font-size="20" font-weight="bold">รูปที่ 1 ผังเข้า/ออกออเดอร์ swing XAUUSD (ทุนเล็ก)</text>
 <g stroke="#333" stroke-width="1.5" fill="none" marker-end="url(#a)">
 <path d="M300,100 V130"/><path d="M300,190 V230"/><path d="M300,290 V330"/><path d="M300,390 V430"/><path d="M300,490 V530"/><path d="M300,590 V630"/><path d="M300,690 V730"/><path d="M300,790 V830"/><path d="M300,890 V920"/>
-<path d="M440,160 H735 V230"/><path d="M440,260 H620"/><path d="M440,360 H620"/><path d="M735,360 V290"/>
+<path d="M440,160 H735 V230"/><path d="M440,260 H620"/><path d="M440,360 H620"/><path d="M735,360 V290"/><path d="M850,260 H880 V940 H440"/>
 </g>
 <g fill="#eef5ff" stroke="#333" stroke-width="1.5">
 <rect x="160" y="60" width="280" height="40" rx="20" fill="#dfe"/>
@@ -29,7 +29,7 @@
 <text x="300" y="455">④ ตั้ง SL ตาม ATR</text><text x="300" y="477" font-size="13">SL = ราคาเข้า ± (k × ATR) ; k ต้องทดสอบ</text>
 <text x="300" y="555">⑤ คำนวณ lot (ดู form1)</text><text x="300" y="577" font-size="13">ปัดลงตาม lot step โบรกเกอร์</text>
 <text x="300" y="655">⑥ เข้าออเดอร์ + SL ทันที</text><text x="300" y="677" font-size="13">ตรวจ spread/สภาพคล่องก่อนกด</text>
-<text x="300" y="755">⑦ เลื่อน SL ตามกฎ</text><text x="300" y="777" font-size="13">(เช่น ตามโครงสร้าง/ATR; ห้ามถอย SL)</text>
+<text x="300" y="752">⑦ เลื่อน SL ตามกฎ</text><text x="300" y="769" font-size="13">(เช่น ตามโครงสร้าง/ATR)</text><text x="300" y="785" font-size="13">ห้ามขยับ SL ให้ไกลออกไป</text>
 <text x="300" y="855">⑧ ออก: ชน SL / TP / สัญญาณกลับ</text><text x="300" y="877" font-size="13">หรือปิดก่อนข่าวแรง</text>
 <text x="300" y="945">⑨ บันทึก journal แล้วจบ</text>
 <text x="735" y="255">ไม่เข้า</text><text x="735" y="277" font-size="13">รอแท่งถัดไป/บันทึกเหตุผล</text>
@@ -37,5 +37,6 @@
 </g>
 <g font-size="13" fill="#900"><text x="450" y="152">ไม่ใช่เทรนด์</text><text x="450" y="252">ไม่มีสัญญาณ</text><text x="450" y="352">ใช่</text></g>
 <g font-size="13" fill="#060"><text x="308" y="215">ใช่ (มีเทรนด์)</text><text x="308" y="315">มีสัญญาณ</text><text x="308" y="415">ไม่มี/ผ่าน</text></g>
+<text x="660" y="932" text-anchor="middle" font-size="13" fill="#036">ไม่เข้า: บันทึกไม้ที่ข้ามด้วย (docs/06)</text>
 <text x="450" y="990" text-anchor="middle" font-size="12" fill="#555">ไม่ใช่มาตราส่วนจริง — ผังแนวคิด; ค่าพารามิเตอร์ทั้งหมดเป็นสมมติฐานที่ต้อง backtest ไม่ใช่คำแนะนำการลงทุน</text>
 </svg>

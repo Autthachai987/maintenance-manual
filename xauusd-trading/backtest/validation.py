@@ -38,8 +38,15 @@ def walk_forward(df, name, base_params, cfg):
     keys = list(grid)
     combos = [dict(zip(keys, v)) for v in itertools.product(*grid.values())] if keys else [{}]
     cap = cfg["account"]["initial_capital"]
-    folds, all_r, start = [], [], 0
-    while start + tr + te <= len(df):
+    folds, all_r, start, skipped = [], [], 0, 0
+    fallback = None
+    if len(df) < tr + te:
+        # ข้อมูลไม่พอสำหรับ 1 fold -> fallback IS/OOS (สัดส่วนตาม oos_fraction_in_sample ค่าตั้งต้น 70/30)
+        tr = int(len(df) * cfg["validation"].get("oos_fraction_in_sample", 0.7))
+        te = len(df) - tr
+        fallback = (f"คำเตือน: ข้อมูล {len(df)} แท่ง < train+test ({wf['train_bars']}+{wf['test_bars']}) "
+                    f"ไม่พอสำหรับ 1 fold -> ใช้ in-sample/out-of-sample {tr}/{te} แท่งแทน ผลน่าเชื่อถือต่ำ")
+    while tr > 0 and te > 0 and start + tr + te <= len(df):
         best, best_e = None, -np.inf
         for cmb in combos:
             p = {**base_params, **cmb}
@@ -51,11 +58,13 @@ def walk_forward(df, name, base_params, cfg):
         if best is not None:
             res = run_strategy(df, name, best, cfg, start + tr, start + tr + te)
             fold["metrics"] = compute_metrics(res["trades"], cap)
+            skipped += res["skipped_min_lot"]
             all_r.extend(res["trades"]["r"].tolist())
         folds.append(fold)
         start += te
     pooled = metrics_from_r(all_r, cfg["account"]["risk_pct"], cap)
-    return {"folds": folds, "pooled_r": all_r, "pooled_metrics": pooled}
+    return {"folds": folds, "pooled_r": all_r, "pooled_metrics": pooled,
+            "skipped_min_lot": skipped, "fallback_warning": fallback}
 
 
 def monte_carlo(r_values, cfg, n_sims=None, seed=None):

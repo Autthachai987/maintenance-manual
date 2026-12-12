@@ -5,8 +5,10 @@ account:
   initial_capital: 1000      # USD (ทุนเล็ก)
   risk_pct: 0.5              # % ของ equity ที่เสี่ยงต่อเทรด (fixed fractional)
   oz_per_lot: 100            # 1 lot = กี่ออนซ์ (ส่วนใหญ่ 100)
-  min_lot: 0.01
-  lot_step: 0.01
+  # min_lot / lot_step ต้องตั้งต่อบัญชี ตรวจกับโบรกเกอร์จริง: บัญชีมาตรฐานมักเป็น 0.01/0.01
+  # บัญชีเซ็นต์/micro อาจมี lot ขนาดเล็กกว่าหรือ oz_per_lot ต่างกัน (เช่น 1 lot = 1 oz) ต้องแก้ oz_per_lot ให้ตรงด้วย
+  min_lot: 0.01              # lot ต่ำสุดที่โบรกเกอร์ยอมรับ
+  lot_step: 0.01             # ขั้นของ lot
   # skip    = ถ้าคำนวณ lot ได้ต่ำกว่า min_lot ให้ข้ามเทรด (ไม่เสี่ยงเกินที่ตั้ง)
   # min_lot = เข้าด้วย min_lot แม้เสี่ยงเกิน risk_pct (R คำนวณจากความเสี่ยงจริง)
   below_min_lot: skip
@@ -26,16 +28,23 @@ risk:
 criteria:
   # min_trades 100 ใช้กับทั้งชุด; M1 ควรได้เทรดเกิน 100 ง่าย (ข้อมูล ~1 ปี) แต่จำนวนมากไม่ได้แปลว่ามี edge
   min_trades: 100
+  # max_dd_pct = "เพดาน" (เกิน = ไม่ผ่าน) ; เป้าหมายจริงควรต่ำกว่า max_dd_target_pct
+  # 15-20 = ผ่านแบบมีคำเตือน, เกิน 20 = ไม่ผ่าน
   max_dd_pct: 20.0
+  max_dd_target_pct: 15.0
+  # ถ้าไม้ถูกข้ามเพราะ lot < min_lot เกินสัดส่วนนี้ของสัญญาณ -> ผลไม่น่าเชื่อถือ = ไม่ผ่าน (ข้อมูลไม่พอ)
+  max_skipped_ratio: 0.5
   min_expectancy_r: 0.0      # ต้อง > ค่านี้
 
 strategies:
-  ema_trend:
-    fast: 20
-    slow: 50
-    allow_short: true
+  # กลยุทธ์ A (docs/04): EMA50/200 กรองเทรนด์ + Donchian 20 เข้า / Donchian 10 ออก บน D1
   donchian_breakout:
-    lookback: 20
+    ema_filter_fast: 50
+    ema_filter_slow: 200
+    entry_n: 20                            # ทะลุ high สูงสุด 20 แท่งก่อนหน้า (shift 1)
+    exit_n: 10                             # ออกเมื่อ close หลุด low ต่ำสุด 10 แท่งก่อนหน้า
+    atr_mult: 2.0                          # SL = ATR(risk.atr_period) x atr_mult
+    tp_r: null                             # null = ไม่มี TP คงที่
     allow_short: true
   pullback_in_trend:
     pull: 20
@@ -68,17 +77,18 @@ validation:
     # sma_stack M1: train 150000 แท่ง (~5 เดือน, รวม warm-up 1440 แท่ง) / test 50000 แท่ง (~7 สัปดาห์)
     # ต้องมีข้อมูลอย่างน้อย train+test = 200000 แท่ง ; ข้อมูล ~500k ได้ราว 2-3 fold
     per_strategy:
+      # กลยุทธ์ D1 : train 375 / test 125 (ถ้าแท่งไม่พอ 1 fold -> fallback IS/OOS 70/30 พร้อมคำเตือน)
+      # (B/C จะเพิ่มในขั้นที่ 2)
+      donchian_breakout:
+        train_bars: 375
+        test_bars: 125
       sma_stack:
         train_bars: 150000
         test_bars: 50000
     min_train_trades: 20
     # ตาราง param ให้ปรับบน train (ว่าง = ไม่ optimize ใช้ค่าคงที่ข้างบน)
     grids:
-      ema_trend:
-        fast: [10, 20]
-        slow: [50, 100]
-      donchian_breakout:
-        lookback: [20, 55]
+      # donchian_breakout (A) ไม่ optimize: ใช้ค่าตามเอกสารคงที่ (ลดความเสี่ยง overfit)
       pullback_in_trend:
         pull: [10, 20]
   monte_carlo:
