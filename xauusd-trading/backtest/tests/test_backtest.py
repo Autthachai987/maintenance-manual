@@ -11,7 +11,8 @@ from strategies import STRATEGIES
 from validation import monte_carlo
 
 PARAMS = {"ema_trend": {"fast": 5, "slow": 15}, "donchian_breakout": {"lookback": 10},
-          "pullback_in_trend": {"pull": 5, "trend_fast": 10, "trend_slow": 30}}
+          "pullback_in_trend": {"pull": 5, "trend_fast": 10, "trend_slow": 30},
+          "sma_stack": {"sma_periods": [60, 40, 20, 8, 4], "use_base_filter": True}}
 
 
 # ---------- no look-ahead ----------

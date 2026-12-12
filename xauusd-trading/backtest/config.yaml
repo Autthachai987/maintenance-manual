@@ -41,6 +41,18 @@ strategies:
     trend_fast: 50
     trend_slow: 200
     allow_short: true
+  # กลยุทธ์ D: สมมติฐานที่ต้อง backtest (ยังไม่ทดสอบกับ XAUUSD)
+  # timeframe แนะนำ: H4 (ใช้ --resample 4h ถ้าไฟล์เป็น TF เล็กกว่า)
+  # คาบ SMA = "จำนวนแท่ง" ไม่ใช่วัน: H4 1440 แท่ง ~ 240 วัน, 720 ~ 120 วัน
+  # ถ้าใช้ D1 คาบ 1440 ~ 5.7 ปี ต้องมีข้อมูลยาวกว่านั้นมาก
+  # ต้องมี warm-up อย่างน้อย 1440 แท่งก่อนมีสัญญาณแรก (ช่วงนั้นไม่มีสัญญาณ)
+  sma_stack:
+    timeframe: H4
+    sma_periods: [1440, 720, 55, 21, 13]   # base, slow, mid, signal, fast
+    use_base_filter: true                  # SMA720 > SMA1440 (long) / < (short)
+    atr_mult: 2.0                          # SL = ATR(risk.atr_period) x atr_mult
+    tp_r: null                             # null = ไม่มี TP คงที่ (ออกเมื่อ SMA13 ตัดสวน หรือชน SL)
+    allow_short: true
 
 validation:
   oos_fraction_in_sample: 0.7   # 70% แรก = in-sample, ที่เหลือ = out-of-sample

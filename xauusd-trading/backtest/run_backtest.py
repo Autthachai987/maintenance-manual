@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data_loader import load_csv, resample_ohlc
 from metrics import compute_metrics, format_report
 from strategies import STRATEGIES
+from strategies.sma_stack import warmup_bars
 from validation import in_out_of_sample, monte_carlo, run_strategy, walk_forward
 
 DISCLAIMER = ("หมายเหตุ: ผลนี้มาจากข้อมูลที่คุณให้ ไม่รับประกันผลในอนาคต; ค่า spread/swap ใน config "
@@ -37,6 +38,15 @@ def main(argv=None):
     for name in names:
         params = cfg["strategies"][name]
         print(f"\n######## {name}  {params}")
+        if name == "sma_stack":
+            need = warmup_bars(params["sma_periods"])
+            if len(df) <= need:
+                print(f"  คำเตือน: ข้อมูล {len(df)} แท่ง <= warm-up {need} แท่ง -> ไม่มีสัญญาณเลย")
+            elif len(df) < need * 2:
+                print(f"  คำเตือน: ข้อมูล {len(df)} แท่ง สั้น (ต้อง > {need} แท่ง warm-up; "
+                      f"เหลือช่วงมีสัญญาณเพียง {len(df) - need} แท่ง) ผลน่าเชื่อถือต่ำ")
+            if params.get("timeframe"):
+                print(f"  timeframe ที่ตั้งใจ: {params['timeframe']} (คาบ SMA นับเป็นแท่ง)")
         full = run_strategy(df, name, params, cfg)
         print(format_report("ทั้งชุดข้อมูล", compute_metrics(full["trades"], cap), crit))
         if full["skipped_min_lot"]:

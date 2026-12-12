@@ -5,7 +5,7 @@ import pandas as pd
 
 from engine import run_engine
 from metrics import compute_metrics, metrics_from_r, r_equity, max_drawdown_pct
-from strategies import STRATEGIES, atr as calc_atr
+from strategies import STRATEGIES, EXIT_SIGNALS, RISK_OVERRIDES, atr as calc_atr
 
 
 def run_strategy(df, name, params, cfg, start=None, end=None):
@@ -13,7 +13,10 @@ def run_strategy(df, name, params, cfg, start=None, end=None):
     sig = STRATEGIES[name](df, **params)
     atr = calc_atr(df, cfg["risk"]["atr_period"])
     s = slice(start, end)
-    return run_engine(df.iloc[s], sig.iloc[s], cfg, atr.iloc[s])
+    xs = EXIT_SIGNALS[name](df, **params) if name in EXIT_SIGNALS else None
+    if name in RISK_OVERRIDES:
+        cfg = {**cfg, "risk": {**cfg["risk"], **RISK_OVERRIDES[name](**params)}}
+    return run_engine(df.iloc[s], sig.iloc[s], cfg, atr.iloc[s], None if xs is None else xs.iloc[s])
 
 
 def in_out_of_sample(df, name, params, cfg):
