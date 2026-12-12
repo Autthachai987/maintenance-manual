@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><title>ตารางที่ 1 เลือกเทคนิคตามสภาพตลาด XAUUSD</title>
+<style>body{font-family:Tahoma,sans-serif;max-width:1000px;margin:20px auto;padding:0 12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:8px;vertical-align:top}th{background:#eee}.w{background:#fff3cd;border:1px solid #c90;padding:8px;margin:10px 0}</style></head><body>
+<h1>ตารางที่ 1 เลือกเทคนิคตามสภาพตลาด (XAUUSD swing ทุนเล็ก)</h1>
+<div class="w"><b>สมมติฐานที่ต้อง backtest:</b> เนื้อหาทั้งหมดเป็นแนวคิดตั้งต้น ยังไม่ได้ทดสอบ ไม่มีตัวเลขผลตอบแทนที่ยืนยันแล้ว ไม่ใช่คำแนะนำการลงทุน</div>
+<table>
+<tr><th>สภาพตลาด</th><th>ลักษณะที่สังเกต</th><th>เทคนิคที่พิจารณา (สมมติฐาน)</th><th>ขนาดสถานะ / ความระวัง</th></tr>
+<tr><td>เทรนด์</td><td>โครงสร้าง higher-high/higher-low (หรือกลับกัน) บน D1, ราคาเหนือ/ใต้ EMA</td><td>เข้าตามเทรนด์ตอนย่อ (pullback) บน H4, SL ตาม ATR, เลื่อน SL ตามโครงสร้าง</td><td>ใช้ความเสี่ยงต่อไม้ตามแผน; ระวังเทรนด์อ่อนแรง/สัญญาณกลับ</td></tr>
+<tr><td>ไซด์เวย์</td><td>ราคาแกว่งในกรอบ, ATR ลดลง, ไม่มีโครงสร้างชัด</td><td>งดเข้า หรือเล่นปลายกรอบแบบระมัดระวัง; รอ breakout ที่ยืนยัน</td><td>ระวัง false breakout; ทุนเล็กควรลดความถี่</td></tr>
+<tr><td>ข่าวแรง</td><td>ใกล้ประกาศข่าวสำคัญตามปฏิทินจริง (ต้องเช็กเอง)</td><td>งดเข้าใหม่ก่อนข่าว; พิจารณาปิด/ลดสถานะที่ถืออยู่; รอข่าวผ่านแล้วประเมินใหม่</td><td>ราคาอาจกระโดดข้าม SL (slippage) และ spread ขยาย</td></tr>
+<tr><td>สภาพคล่องต่ำ</td><td>ช่วงตลาดเงียบ/ปลายสัปดาห์/วันหยุด (ดู fig2, เวลาเป็นประมาณการ)</td><td>งดเข้าใหม่ หรือรอช่วงที่สภาพคล่องกลับมา</td><td>spread กว้าง ตรวจกับโบรกเกอร์จริง</td></tr>
+</table>
+<p><small>ตารางนี้ไม่มีข้อมูลตลาดจริงหรือข้อมูลโบรกเกอร์ ค่าเกณฑ์ทุกอย่าง (EMA, ATR, k) ต้องกำหนดและ backtest ก่อนใช้</small></p>
+</body></html>

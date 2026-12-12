@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>แบบฟอร์มที่ 1 คำนวณ lot XAUUSD</title>
+<style>body{font-family:Tahoma,sans-serif;max-width:620px;margin:20px auto;padding:0 12px}label{display:block;margin-top:10px}input{width:100%;padding:6px;box-sizing:border-box}.w{background:#fff3cd;border:1px solid #c90;padding:8px;margin:10px 0}#out{background:#eef;padding:10px;margin-top:14px;border:1px solid #336}.err{color:#b00}</style></head><body>
+<h1>แบบฟอร์มที่ 1 คำนวณ lot (XAUUSD)</h1>
+<div class="w"><b>คำเตือน:</b> ไม่ใช่คำแนะนำการลงทุน การเทรดมีความเสี่ยงที่จะสูญเสียเงินทุน ค่าที่ใส่ไว้เป็น <b>ตัวอย่าง ไม่ใช่ข้อมูลจริง</b></div>
+<label>ทุน (ดอลลาร์) — ตัวอย่าง ไม่ใช่ข้อมูลจริง<input id="cap" type="number" step="any" value="5000"></label>
+<label>% เสี่ยงต่อไม้<input id="risk" type="number" step="any" value="0.5"></label>
+<label>ราคาเข้า — ตัวอย่าง ไม่ใช่ข้อมูลจริง<input id="entry" type="number" step="any" value="2000"></label>
+<label>ราคา SL — ตัวอย่าง ไม่ใช่ข้อมูลจริง<input id="sl" type="number" step="any" value="1990"></label>
+<label>ออนซ์ต่อ 1 lot (ค่าเริ่ม 100 — ตรวจสเปกโบรกเกอร์ แล้วแก้ให้ตรง)<input id="oz" type="number" step="any" value="100"></label>
+<label>lot step (ตรวจสเปกโบรกเกอร์ — ค่าตัวอย่าง 0.01)<input id="step" type="number" step="any" value="0.01"></label>
+<div id="out"></div>
+<p><small>สูตร: lot = (ทุน × %เสี่ยง ÷ 100) ÷ (ระยะ SL เป็นดอลลาร์ต่อออนซ์ × ออนซ์ต่อ lot) แล้วปัดลงตาม lot step. ยังไม่รวม spread/slippage/ค่าธรรมเนียม และไม่ตรวจ lot ต่ำสุด/margin ของโบรกเกอร์ (ตรวจสเปกโบรกเกอร์)</small></p>
+<script>
+function calc(cap,risk,entry,sl,oz,step){
+  var dist=Math.abs(entry-sl);
+  if(!(cap>0&&risk>0&&oz>0&&step>0)||!(dist>0))return {error:"กรอกค่าให้ครบและมากกว่า 0 (ราคาเข้าต้องไม่เท่า SL)"};
+  var budget=cap*risk/100, raw=budget/(dist*oz);
+  var lot=Math.floor(raw/step+1e-9)*step; lot=Math.round(lot*1e8)/1e8;
+  return {dist:dist,budget:budget,raw:raw,lot:lot,actual:lot*dist*oz};
+}
+function upd(){
+  var v=function(i){return parseFloat(document.getElementById(i).value)};
+  var r=calc(v("cap"),v("risk"),v("entry"),v("sl"),v("oz"),v("step")), o=document.getElementById("out");
+  if(r.error){o.innerHTML='<span class="err">'+r.error+'</span>';return;}
+  var h='ระยะ SL: '+r.dist.toFixed(2)+' ดอลลาร์/ออนซ์<br>เงินเสี่ยงตามแผน: '+r.budget.toFixed(2)+' ดอลลาร์<br>lot ก่อนปัด: '+r.raw.toFixed(4)+'<br><b>lot (ปัดลง): '+r.lot+'</b><br><b>เงินเสี่ยงจริง: '+r.actual.toFixed(2)+' ดอลลาร์</b> ('+(r.actual/v("cap")*100).toFixed(3)+'% ของทุน)';
+  if(r.lot<=0)h+='<br><span class="err">lot หลังปัดเป็น 0 — ทุนน้อยเกินสำหรับ SL นี้ ห้ามเพิ่มความเสี่ยงเพื่อให้เข้าได้</span>';
+  o.innerHTML=h;
+}
+["cap","risk","entry","sl","oz","step"].forEach(function(i){document.getElementById(i).addEventListener("input",upd)});
+upd();
+if(typeof module!=="undefined")module.exports={calc:calc};
+</script></body></html>
